@@ -141,6 +141,25 @@ def equipment_curve_falling(
     return out
 
 
+def system_curve_at_operating_point(
+    equipment: list[dict[str, float]],
+    operating_flow_m3s: float,
+    *,
+    y_key: str,
+    static_fraction: float = 0.15,
+    points: int = 12,
+) -> list[dict[str, float]]:
+    """Rising system curve through a realistic on-curve operating point."""
+    y_op = curve_y_at(operating_flow_m3s, equipment, y_key)
+    return quadratic_system_curve(
+        operating_flow_m3s,
+        y_op,
+        y_field=y_key,
+        static_fraction=static_fraction,
+        points=points,
+    )
+
+
 def quadratic_system_curve(
     design_flow_m3s: float,
     design_y: float,

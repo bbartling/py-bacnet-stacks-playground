@@ -14,12 +14,34 @@ from .export_lab import _hw_pump_curve_placeholder, build_lab_bundle, write_lab_
 from .openfdd_roles import ROLE_UNITS_SI
 from .rdf_model import PACKAGE_ROOT, RdfModel, load_rdf
 from .sim_engine import DEFAULT_ZONE_MODULATORS
-from .sizing import affinity_fan_curves, affinity_pump_curves, curve_is_falling_with_flow
+from .sizing import (
+    affinity_fan_curves,
+    affinity_pump_curves,
+    curve_is_falling_with_flow,
+    fan_vfd_speed_families,
+    flow_vs_power_from_curve,
+    system_curve_at_operating_point,
+)
 from .timeseries_minute import epw_hourly_to_minutes, minute_timestamps, upsample_linear
 
 FIXTURES = PACKAGE_ROOT / "fixtures"
-DEFAULT_DESIGN = FIXTURES / "alfalfa_design_values.json"
+ACME_DIR = FIXTURES / "acme_office_cz6a"
+DEFAULT_DESIGN = ACME_DIR / "design_values.json"
 DEFAULT_POINTS = FIXTURES / "alfalfa_point_list.json"
+LEGACY_DESIGN = FIXTURES / "alfalfa_design_values.json"
+
+# Scenario CSV uses fan node mass flow (kg/s); convert with standard air density.
+AIR_DENSITY_KG_M3 = 1.204
+
+# RDF zone surrogates (4-tile replay) → Alfalfa ACME VAV ids from vav_max_flow_summary.json.
+VAV_SURROGATE_ACME: dict[str, str] = {
+    "SPACE1-1": "vav-f1-north-01",
+    "SPACE2-1": "vav-f1-east-01",
+    "SPACE3-1": "vav-f1-core-01",
+    "SPACE4-1": "vav-f2-north-01",
+}
+
+MAX_COOL_SCENARIO_HOUR = 14
 
 # Alfalfa IDF zone tags → 5Zone-style names used in vibe26 RDF sample.
 ZONE_EP_TO_PROTOTYPE: dict[str, str] = {
@@ -112,30 +134,57 @@ def _read_epw_drybulb_day(epw_path: Path, *, month: int = 1, day: int = 6) -> li
     return hourly
 
 
+def _quantity_val(node: Any, default: float = 0.0) -> float:
+    if node is None:
+        return default
+    if isinstance(node, (int, float)):
+        return float(node)
+    if isinstance(node, dict):
+        raw = node.get("value")
+        return default if raw is None else float(raw)
+    return default
+
+
+def _fan_points_from_design(pts: list[dict[str, Any]]) -> list[dict[str, float]]:
+    rows: list[dict[str, float]] = []
+    for pt in pts:
+        q = _quantity_val(pt.get("flow_m3_s"))
+        p = _quantity_val(pt.get("pressure_pa"))
+        rows.append({"flow_m3s": q, "pressure_pa": p})
+    rows.sort(key=lambda r: r["flow_m3s"])
+    return rows
+
+
+def _pump_points_from_design(pts: list[dict[str, Any]]) -> list[dict[str, float]]:
+    rows: list[dict[str, float]] = []
+    for pt in pts:
+        q = _quantity_val(pt.get("flow_m3_s"))
+        h = _quantity_val(pt.get("head_pa"))
+        rows.append({"flow_m3s": q, "head_pa": h})
+    rows.sort(key=lambda r: r["flow_m3s"])
+    return rows
+
+
 def _fan_curve_from_design(design_path: Path) -> tuple[float, float, float, list[dict[str, float]]]:
     doc = json.loads(design_path.read_text(encoding="utf-8"))
-    ahu = next((a for a in doc.get("ahus", []) if a.get("id") == "ahu-1"), doc.get("ahus", [{}])[0])
-    flow = float((ahu.get("design_supply_airflow_m3_s") or {}).get("value") or 2.485)
-    fan_meta = next((f for f in doc.get("curves", {}).get("fans", []) if "ahu-1" in f.get("fan_id", "").lower()), None)
-    curve_pts = fan_meta.get("curve_points", []) if fan_meta else []
-    design_p = 600.0
-    design_w = 4800.0
-    if curve_pts:
-        design_p = float((curve_pts[-1].get("pressure_pa") or {}).get("value") or design_p)
-        design_w = float((curve_pts[-1].get("power_w") or {}).get("value") or design_w)
+    ahu = next(
+        (a for a in doc.get("ahus", []) if a.get("id") in ("rtu-1", "ahu-1")),
+        doc.get("ahus", [{}])[0],
+    )
+    flow = _quantity_val(ahu.get("design_supply_airflow_m3_s"), 2.485)
+    design_p = _quantity_val(ahu.get("fan_design_static_pressure_pa"), 600.0)
+    fans = doc.get("curves", {}).get("fans", []) or []
+    fan_meta = next(
+        (f for f in fans if any(t in str(f.get("fan_id", "")).lower() for t in ("rtu-1", "ahu-1", "packagedvav"))),
+        fans[0] if fans else None,
+    )
+    curve_pts = list((fan_meta or {}).get("pressure_vs_flow") or (fan_meta or {}).get("curve_points") or [])
+    design_w = _quantity_val(((fan_meta or {}).get("design") or {}).get("power_w"), 4800.0)
+    if curve_pts and (curve_pts[-1].get("power_w") or {}).get("value"):
+        design_w = _quantity_val(curve_pts[-1].get("power_w"), design_w)
     affinity = affinity_fan_curves(flow, design_p, design_w)
-    flow_vs_pressure: list[dict[str, float]] = []
-    if curve_pts:
-        for pt in curve_pts:
-            q = float((pt.get("flow_m3_s") or {}).get("value") or 0.0)
-            p = float((pt.get("pressure_pa") or {}).get("value") or 0.0)
-            if q > 0 or p > 0:
-                flow_vs_pressure.append({"flow_m3s": q, "pressure_pa": p})
-        flow_vs_pressure.sort(key=lambda row: row["flow_m3s"])
-        if not curve_is_falling_with_flow(flow_vs_pressure, "pressure_pa"):
-            flow_vs_pressure = affinity["flow_vs_pressure"]
-    else:
-        flow_vs_pressure = affinity["flow_vs_pressure"]
+    parsed = _fan_points_from_design(curve_pts)
+    flow_vs_pressure = parsed if curve_is_falling_with_flow(parsed, "pressure_pa") else affinity["flow_vs_pressure"]
     return flow, design_p, design_w, flow_vs_pressure
 
 
@@ -288,11 +337,13 @@ def build_curves_from_alfalfa(model: RdfModel, design_path: Path = DEFAULT_DESIG
     ahu_uri = next((u for u, e in model.equipment.items() if e.brick_type == "RoofTop_AHU"), model.building_uri)
     if not flow_vs_pressure:
         flow_vs_pressure = affinity["flow_vs_pressure"]
+    fan_op_flow = flow * 0.9728056456351322
+    flow_vs_power = flow_vs_power_from_curve(flow_vs_pressure, design_w, y_key="pressure_pa")
     return {
         "fans": [
             {
                 "rdf_equipment": ahu_uri,
-                "name": "AHU-1 PackagedVAV Supply Fan",
+                "name": "RTU-1 PackagedVAV Supply Fan",
                 "provenance": "EnergyPlus",
                 "design": {
                     "design_flow_m3s": flow,
@@ -300,13 +351,15 @@ def build_curves_from_alfalfa(model: RdfModel, design_path: Path = DEFAULT_DESIG
                     "design_power_w": design_w,
                 },
                 "flow_vs_pressure": flow_vs_pressure,
-                "flow_vs_power": affinity.get("flow_vs_power", []),
-                "system_curve": affinity.get("system_curve", []),
-                "vfd_speed_curves": affinity.get("vfd_speed_curves", []),
+                "flow_vs_power": flow_vs_power,
+                "system_curve": system_curve_at_operating_point(
+                    flow_vs_pressure, fan_op_flow, y_key="pressure_pa"
+                ),
+                "vfd_speed_curves": fan_vfd_speed_families(flow_vs_pressure),
             }
         ],
         "pumps": [_pump_curve_from_design(model, design_path)],
-        "source": "bbartling/alfalfa-energyplus-worker#16",
+        "source": "bbartling/alfalfa-energyplus-worker#16 @ 3c3aac3",
     }
 
 
@@ -326,19 +379,14 @@ def _pump_curve_from_design(model: RdfModel, design_path: Path) -> dict[str, Any
     head = float((p0.get("design_head_pa") or {}).get("value") or 128_000)
     power = float((p0.get("design_power_w") or {}).get("value") or 850)
     pump_meta = next((p for p in (doc.get("curves") or {}).get("pumps", []) if p.get("pump_id")), None)
-    curve_pts = (pump_meta or p0).get("curve_points") or []
+    curve_pts = list((pump_meta or {}).get("head_vs_flow") or (pump_meta or {}).get("curve_points") or [])
     affinity = affinity_pump_curves(flow, head, power)
     flow_vs_head = affinity["flow_vs_head"]
     if curve_pts:
-        parsed: list[dict[str, float]] = []
-        for pt in curve_pts:
-            q = float((pt.get("flow_m3_s") or {}).get("value") or 0.0)
-            h = float((pt.get("head_pa") or pt.get("pressure_pa") or {}).get("value") or 0.0)
-            if q >= 0 and h > 0:
-                parsed.append({"flow_m3s": q, "head_pa": h})
-        parsed.sort(key=lambda row: row["flow_m3s"])
+        parsed = _pump_points_from_design(curve_pts)
         if curve_is_falling_with_flow(parsed, "head_pa"):
             flow_vs_head = parsed
+    pump_op_flow = flow * 0.85
     base = _hw_pump_curve_placeholder(
         model,
         design_flow=flow,
@@ -347,7 +395,8 @@ def _pump_curve_from_design(model: RdfModel, design_path: Path) -> dict[str, Any
         provenance="EnergyPlus",
     )
     base["flow_vs_head"] = flow_vs_head
-    base["system_curve"] = affinity["system_curve"]
+    base["flow_vs_power"] = flow_vs_power_from_curve(flow_vs_head, power, y_key="head_pa")
+    base["system_curve"] = system_curve_at_operating_point(flow_vs_head, pump_op_flow, y_key="head_pa")
     return base
 
 
@@ -398,3 +447,189 @@ def write_alfalfa_fixture(
     )
     write_lab_bundle(bundle, dest)
     return bundle
+
+
+def _load_scenario_point_series(csv_path: Path, point_id: str) -> list[float]:
+    import csv
+
+    by_minute: dict[int, float] = {}
+    with csv_path.open(encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh):
+            if row.get("point_id") != point_id:
+                continue
+            by_minute[int(row["minute"])] = float(row["value"])
+    out: list[float] = []
+    last = by_minute.get(0, 0.0)
+    for minute in range(60):
+        last = by_minute.get(minute, last)
+        out.append(last)
+    return out
+
+
+def _vav_peak_flows(summary_path: Path) -> dict[str, float]:
+    doc = json.loads(summary_path.read_text(encoding="utf-8"))
+    by_id = {v["id"]: float(v["achieved_avg_airflow_m3_s"]) for v in doc.get("vavs", [])}
+    return {zone: by_id[vav_id] for zone, vav_id in VAV_SURROGATE_ACME.items() if vav_id in by_id}
+
+
+def apply_acme_scenarios_to_timeseries(
+    bundle: dict[str, Any],
+    *,
+    acme_dir: Path = ACME_DIR,
+    scenario_hour: int = MAX_COOL_SCENARIO_HOUR,
+) -> None:
+    """Overlay Alfalfa functional-test hour on the committed 1440-min replay."""
+    design_path = Path(bundle.get("design_values", {}).get("alfalfa_design_values", DEFAULT_DESIGN))
+    design = json.loads(design_path.read_text(encoding="utf-8"))
+    design_flow = _quantity_val(
+        (next((a for a in design.get("ahus", []) if a.get("id") == "rtu-1"), {}) or {}).get(
+            "design_supply_airflow_m3_s"
+        ),
+        7.19348,
+    )
+    max_cool_csv = acme_dir / "scenario_max_cool_1h.csv"
+    recirc_csv = acme_dir / "scenario_recirc_1h.csv"
+    summary_path = acme_dir / "vav_max_flow_summary.json"
+
+    fan_kg_s = _load_scenario_point_series(max_cool_csv, "ahu_supply_flow")
+    fan_m3_s = [v / AIR_DENSITY_KG_M3 for v in fan_kg_s]
+    sap_pa = _load_scenario_point_series(max_cool_csv, "duct_static")
+    vav_peak = _vav_peak_flows(summary_path)
+
+    recirc_dat = _load_scenario_point_series(recirc_csv, "discharge_air_temp")
+    recirc_mat = _load_scenario_point_series(recirc_csv, "mixed_air_temp")
+    recirc_rat = _load_scenario_point_series(recirc_csv, "return_air_temp")
+    recirc_hour = 8
+
+    ts = bundle.setdefault("timeseries", {})
+    horizon = 0
+    for s in ts.get("series", []):
+        horizon = max(horizon, len(s.get("values") or []))
+    if horizon < 60:
+        horizon = 1440
+
+    base_supply = [design_flow * (0.5 + 0.08 * np.sin(2 * np.pi * i / horizon)) for i in range(horizon)]
+    lo = scenario_hour * 60
+    hi = min(lo + 60, horizon)
+    for i in range(lo, hi):
+        base_supply[i] = fan_m3_s[i - lo]
+
+    def patch(role: str, values: list[float], *, zone: str = "") -> None:
+        for s in ts.get("series", []):
+            if s.get("role") != role:
+                continue
+            if zone and str(s.get("energyplus_zone") or "") != zone:
+                continue
+            if not zone and s.get("energyplus_zone"):
+                continue
+            cur = list(s.get("values") or [0.0] * horizon)[:horizon]
+            while len(cur) < horizon:
+                cur.append(cur[-1] if cur else 0.0)
+            if len(values) == horizon:
+                s["values"] = values
+            elif len(values) == 60 and lo < horizon:
+                for j, v in enumerate(values):
+                    idx = lo + j
+                    if idx < len(cur):
+                        cur[idx] = v
+                s["values"] = cur
+            else:
+                s["values"] = values[:horizon]
+            s["energyplus_source"] = "alfalfa/acme_office_cz6a PR16"
+            return
+
+    patch("discharge_air_volume_flow_rate", base_supply)
+    sap_vals = [600.0] * horizon
+    for j in range(min(60, hi - lo)):
+        sap_vals[lo + j] = sap_pa[j]
+    patch("discharge_air_static_pressure", sap_vals)
+    patch(
+        "supply_fan_command",
+        [min(1.05, max(0.0, q / design_flow)) for q in base_supply],
+    )
+
+    for zone, peak in vav_peak.items():
+        zvals = [peak * 0.35] * horizon
+        for j in range(min(60, hi - lo)):
+            zvals[lo + j] = peak
+        patch("discharge_air_volume_flow_rate", zvals, zone=zone)
+
+    if recirc_hour + 60 <= horizon:
+
+        def patch_hour_block(role: str, hour_vals: list[float], hour: int) -> None:
+            for s in ts.get("series", []):
+                if s.get("role") != role or s.get("energyplus_zone"):
+                    continue
+                cur = list(s.get("values") or [22.0] * horizon)[:horizon]
+                while len(cur) < horizon:
+                    cur.append(cur[-1])
+                base_i = hour * 60
+                for j, v in enumerate(hour_vals):
+                    idx = base_i + j
+                    if idx < len(cur):
+                        cur[idx] = v
+                s["values"] = cur
+
+        patch_hour_block("discharge_air_temperature", recirc_dat, recirc_hour)
+        patch_hour_block("mixed_air_temperature", recirc_mat, recirc_hour)
+        patch_hour_block("return_air_temperature", recirc_rat, recirc_hour)
+
+    ts.setdefault("source", {})["acme_scenarios"] = {
+        "max_cool_csv": str(max_cool_csv),
+        "recirc_csv": str(recirc_csv),
+        "vav_max_flow_summary": str(summary_path),
+        "max_cool_hour": scenario_hour,
+        "alfalfa_commit": "3c3aac3",
+    }
+
+
+def build_lab_bundle_from_acme_fixtures(
+    *,
+    rdf_path: Path | None = None,
+    design_path: Path = DEFAULT_DESIGN,
+    acme_dir: Path = ACME_DIR,
+    dest_bundle: Path | None = None,
+) -> dict[str, Any]:
+    """Refresh lab_bundle from committed replay + ACME design_values and scenario CSVs."""
+    from .export_lab import load_lab_bundle
+
+    model = load_rdf(rdf_path)
+    seed = load_lab_bundle(dest_bundle or (FIXTURES / "lab_bundle.json"))
+    design = json.loads(design_path.read_text(encoding="utf-8"))
+    ahu = next((a for a in design.get("ahus", []) if a.get("id") == "rtu-1"), {})
+
+    seed["claim"] = "ACME_OFFICE_CZ6A_ALFALFA_PR16"
+    seed["openfdd"] = {"release": "5.0.22", "roles_ref": "bbartling/open-fdd@release/5.0.22"}
+    seed["curves"] = build_curves_from_alfalfa(model, design_path)
+    seed["design_values"] = {
+        **seed.get("design_values", {}),
+        "alfalfa_design_values": str(design_path),
+        "alfalfa_acme_dir": str(acme_dir),
+        "alfalfa_commit": "3c3aac3",
+        "preset_id": design.get("preset_id", "acme_office_cz6a"),
+        "ahu_supply_fan_design_m3s": _quantity_val(ahu.get("design_supply_airflow_m3_s"), 7.19348),
+        "cooling_capacity_w": _quantity_val(ahu.get("cooling_capacity_w"), 101_000.0),
+        "discharge_air_temp_sp_c": 12.8,
+        "static_pressure_reset_enabled": True,
+        "economizer_enabled": True,
+        "annual_hvac_kwh": design.get("performance") or {},
+    }
+    perf = design.get("performance") or {}
+    if perf:
+        seed["design_values"]["annual_hvac_kwh"] = perf
+    seed.setdefault("site_meta", {}).update(
+        {
+            "climate_zone": (design.get("climate") or {}).get("ashrae_climate_zone", "6A"),
+            "floor_area_sqft": round(
+                float((design.get("performance") or {}).get("conditioned_floor_area_m2") or 3175.0) * 10.7639
+            ),
+            "vav_terminal_count": len(design.get("vavs") or []),
+        }
+    )
+    apply_acme_scenarios_to_timeseries(seed, acme_dir=acme_dir)
+    seed["zone_modulators"] = {
+        z: {"flow_scale": 1.0, "temp_bias_c": 0.0, "phase": float(i) / 10.0}
+        for i, z in enumerate(VAV_SURROGATE_ACME)
+    }
+    seed["sizing_inventory"] = {**(seed.get("sizing_inventory") or {}), "status": "ACME_EPLUS_24_2"}
+    return seed

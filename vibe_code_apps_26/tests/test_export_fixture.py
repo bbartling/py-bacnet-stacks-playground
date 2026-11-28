@@ -17,9 +17,12 @@ def test_build_fixture_bundle(tmp_path: Path):
 
 def test_committed_bundle_uses_alfalfa_replay():
     bundle = load_lab_bundle()
-    assert bundle["claim"] == "ALFALFA_GENERIC_OFFICE_VAV_PR16"
+    assert bundle["claim"] == "ACME_OFFICE_CZ6A_ALFALFA_PR16"
     dat = next(s for s in bundle["timeseries"]["series"] if s["role"] == "discharge_air_temperature")
     assert bundle["timeseries"].get("interval_minutes") == 1
     assert len(dat["values"]) == 1440
     flow = next(s for s in bundle["timeseries"]["series"] if s["role"] == "discharge_air_volume_flow_rate" and not s.get("energyplus_zone"))
-    assert max(flow["values"]) < 20.0
+    assert max(flow["values"]) > 6.5
+    assert max(flow["values"]) < 8.5
+    pump = bundle["curves"]["pumps"][0]
+    assert pump.get("provenance") == "EnergyPlus"
