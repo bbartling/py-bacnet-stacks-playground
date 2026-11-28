@@ -20,11 +20,11 @@ Open `http://127.0.0.1:8026/`.
 
 ### Windows (PowerShell)
 
-Use any supported **Python 3.10–3.12** interpreter (`py -3.12`, `py -3.11`, or `python` from the Store/installer).
+Recommended: **Python 3.14** (`py -3.14`). Supported interpreters are **3.10–3.14**.
 
 ```powershell
 cd vibe_code_apps_26
-python -m venv .venv
+py -3.14 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -U pip
 pip install -e ".[dev]"
@@ -45,6 +45,8 @@ docker run --rm -p 8026:8026 vibe26-lab
 No network download and no EnergyPlus install are required for the default dashboard; replay and curves ship in `fixtures/lab_bundle.json`.
 
 ### Tests
+
+Supported locally and in CI: **Python 3.10–3.14** (not 3.15).
 
 ```bash
 python -m pytest
