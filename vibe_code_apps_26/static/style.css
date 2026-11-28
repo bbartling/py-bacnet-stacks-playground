@@ -115,7 +115,12 @@ button:hover, button.active { border-color: var(--accent); color: var(--accent);
 .schem .badge-line { display: block; }
 .drag-label { display: block; margin-top: 10px; font-size: 12px; color: var(--muted); }
 .lab-schematic-row {
-  margin: 12px 12px 0;
+  margin: 8px 0 0;
+  width: 100%;
+  max-width: 100%;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
   display: flex;
   flex-direction: column;
   min-height: clamp(440px, 58vh, 680px);
@@ -184,9 +189,10 @@ button:hover, button.active { border-color: var(--accent); color: var(--accent);
 .schem .pipe-hit { fill: none; stroke: transparent; stroke-width: 12; }
 .schem-node.state-live .volute, .schem-node.state-live .shell { filter: url(#glow-good); }
 .schem-node.state-heat .shell { stroke: var(--warn); filter: url(#glow-soft); }
-.schem .volute, .schem .shell, .schem .coil-frame, .schem .vav-box, .schem .sensor-glass, .schem .valve-body, .schem .frame {
+.schem .volute, .schem .shell, .schem .coil-frame, .schem .vav-box, .schem .sensor-glass, .schem .valve-body, .schem .frame, .schem .mix-shell {
   fill: #0b1220; stroke: var(--line); stroke-width: 1.4;
 }
+.schem .mix-box { fill: #0b1220; stroke: var(--line); stroke-width: 1.4; }
 .schem .blade, .schem .fin { stroke: var(--accent); opacity: 0.85; }
 .schem .flame { fill: #fb923c; filter: url(#glow-soft); }
 .schem .badge-bg { fill: rgba(15, 23, 42, 0.92); stroke: #334155; stroke-width: 0.8; }

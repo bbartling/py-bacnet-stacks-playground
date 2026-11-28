@@ -85,10 +85,10 @@ def build_airside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
     train_y = 155
     trunk_y = 310
     nodes = [
-        _node("ea", "damper", 88, 95, label="EA", readouts=[_read("exhaust_air_damper_position", "percent", "EAD")]),
-        _node("oa", "damper", 88, 195, label="OA", readouts=[_read("outdoor_air_intake_damper_position", "percent", "OAD")]),
-        _node("ra", "damper", 88, 295, label="RA", readouts=[_read("return_air_damper_position", "percent", "RAD")]),
-        _node("mix", "mixing_box", 200, 205, label="Mixing", readouts=[_read("mixed_air_temperature", "temp_c", "MAT")]),
+        _node("ea", "damper", 112, 95, label="EA", readouts=[_read("exhaust_air_damper_position", "percent", "EAD")]),
+        _node("oa", "damper", 112, 195, label="OA", readouts=[_read("outdoor_air_intake_damper_position", "percent", "OAD")]),
+        _node("ra", "damper", 112, 295, label="RA", readouts=[_read("return_air_damper_position", "percent", "RAD")]),
+        _node("mix", "mixing_box", 252, 205, label="Mixing", readouts=[_read("mixed_air_temperature", "temp_c", "MAT")]),
         _node("filt", "filter", 310, train_y, label="Filter", readouts=[]),
         _node("dx", "coil_cool", 420, train_y, label="DX coil", readouts=[_read("cooling_coil_command", "percent", "CC")]),
         _node("gas", "coil_heat", 530, train_y, label="Gas heat", readouts=[_read("heating_coil_command", "percent", "HC")]),
@@ -103,25 +103,25 @@ def build_airside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
                 _read("discharge_air_volume_flow_rate", "flow_m3s", "Q"),
             ],
         ),
-        _node("static", "sensor", 780, 95, label="Duct SP", readouts=[_read("discharge_air_static_pressure", "pressure_pa", "SAP")]),
-        _node("dat", "sensor", 780, 235, label="DAT", readouts=[_read("discharge_air_temperature", "temp_c", "DAT")]),
-        _node("tee", "duct", 870, train_y, label="Trunk", readouts=[_read("discharge_air_volume_flow_rate", "flow_m3s", "Q")]),
+        _node("static", "sensor", 718, 95, label="Duct SP", readouts=[_read("discharge_air_static_pressure", "pressure_pa", "SAP")]),
+        _node("dat", "sensor", 718, 235, label="DAT", readouts=[_read("discharge_air_temperature", "temp_c", "DAT")]),
+        _node("tee", "duct", 850, train_y, label="Trunk", readouts=[]),
     ]
     edges = [
-        _edge("e-ea-mix", "ea", "mix", "M 115 95 L 165 150 L 185 190", medium="oa", flow_role="outdoor_air_intake_damper_position"),
-        _edge("e-oa-mix", "oa", "mix", "M 115 195 L 165 195 L 185 200", medium="oa", flow_role="outdoor_air_intake_damper_position"),
-        _edge("e-ra-mix", "ra", "mix", "M 115 295 L 165 240 L 185 215", medium="return", flow_role="return_air_damper_position"),
-        _edge("e-mix-train", "mix", "filt", "M 228 205 L 268 175 L 285 155", medium="supply", temp_role="mixed_air_temperature"),
+        _edge("e-ea-mix", "ea", "mix", "M 138 95 L 185 150 L 230 190", medium="oa", flow_role="outdoor_air_intake_damper_position"),
+        _edge("e-oa-mix", "oa", "mix", "M 138 195 L 210 195 L 235 200", medium="oa", flow_role="outdoor_air_intake_damper_position"),
+        _edge("e-ra-mix", "ra", "mix", "M 138 295 L 185 240 L 230 215", medium="return", flow_role="return_air_damper_position"),
+        _edge("e-mix-train", "mix", "filt", "M 280 205 L 268 175 L 285 155", medium="supply", temp_role="mixed_air_temperature"),
         _edge("e-filt-dx", "filt", "dx", "M 345 155 H 420", medium="supply", temp_role="mixed_air_temperature"),
         _edge("e-dx-gas", "dx", "gas", "M 455 155 H 530", medium="supply", temp_role="discharge_air_temperature"),
         _edge("e-gas-fan", "gas", "fan", "M 565 155 H 650", medium="supply", temp_role="discharge_air_temperature"),
-        _edge("e-fan-tee", "fan", "tee", "M 685 155 H 870", medium="supply", flow_role="discharge_air_volume_flow_rate", temp_role="discharge_air_temperature"),
-        _edge("e-tee-drop", "tee", "tee", "M 870 175 L 870 310", medium="supply", flow_role="discharge_air_volume_flow_rate", temp_role="discharge_air_temperature"),
-        _edge("e-trunk-main", "tee", "tee", f"M 120 {trunk_y} H 1060", medium="supply", flow_role="discharge_air_volume_flow_rate", temp_role="discharge_air_temperature"),
+        _edge("e-fan-tee", "fan", "tee", "M 685 155 H 850", medium="supply", flow_role="discharge_air_volume_flow_rate", temp_role="discharge_air_temperature"),
+        _edge("e-tee-drop", "tee", "tee", "M 850 175 L 850 310", medium="supply", flow_role="discharge_air_volume_flow_rate", temp_role="discharge_air_temperature"),
+        _edge("e-trunk-main", "tee", "tee", f"M 120 {trunk_y} H 990", medium="supply", flow_role="discharge_air_volume_flow_rate", temp_role="discharge_air_temperature"),
     ]
     for i, zone in enumerate(zones):
         short = _zone_label(zone)
-        vx, vy = _vav_positions(len(zones))[i]
+        vx, vy = _vav_positions(len(zones), x0=168, y1=398, y2=455, cols=5, gap=178)[i]
         vnid = f"vav-{zone}"
         rnid = f"rh-{zone}"
         nodes.append(
@@ -142,7 +142,7 @@ def build_airside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
                 rnid,
                 "reheat",
                 vx,
-                vy + 95,
+                vy + 66,
                 label="RH",
                 readouts=[_read(f"terminal_unit_heating_valve_position_command@{zone}", "percent", "VLV")],
             )
@@ -170,7 +170,7 @@ def build_airside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
         "design": {"fan_m3s": design},
         "nodes": nodes,
         "edges": edges,
-        "viewBox": "0 0 1120 660",
+        "viewBox": "40 0 1040 680",
         "vav_zones": zones,
     }
 
@@ -180,12 +180,16 @@ def build_waterside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
     zones = _vav_zones(bundle)
     hws_y = 175
     hwr_y = 485
+    boi_x = 228
+    boi_y = 335
+    pump_y = 455
+    hdr_x = 540
     nodes = [
         _node(
             "boiler",
             "boiler",
-            105,
-            360,
+            boi_x,
+            boi_y,
             label="Boiler",
             readouts=[
                 _read("boiler_operating_status", "status", "BLR"),
@@ -195,8 +199,8 @@ def build_waterside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
         _node(
             "pump",
             "pump",
-            105,
-            465,
+            boi_x,
+            pump_y,
             label="HW pump",
             readouts=[
                 _read("pump_command", "percent", "VFD"),
@@ -204,25 +208,51 @@ def build_waterside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
                 _read("hw_differential_pressure_pa", "pressure_pa", "dP"),
             ],
         ),
-        _node("sup_hdr", "header", 520, hws_y, label="HWS hdr", readouts=[_read("supply_hot_water_temperature", "temp_c", "T")]),
-        _node("ret_hdr", "header", 520, hwr_y, label="HWR hdr", readouts=[_read("return_hot_water_temperature", "temp_c", "T")]),
-        _node("dp", "sensor", 360, 330, label="DP", readouts=[_read("hw_differential_pressure_pa", "pressure_pa", "dP")]),
-        _node("bypass", "valve", 1040, 330, label="Bypass", readouts=[_read("hw_bypass_valve_position", "percent", "BP")]),
+        _node("sup_hdr", "header", hdr_x, hws_y, label="HWS hdr", readouts=[_read("supply_hot_water_temperature", "temp_c", "T")]),
+        _node("ret_hdr", "header", hdr_x, hwr_y, label="HWR hdr", readouts=[_read("return_hot_water_temperature", "temp_c", "T")]),
+        _node("dp", "sensor", 295, 248, label="DP", readouts=[_read("hw_differential_pressure_pa", "pressure_pa", "dP")]),
+        _node("bypass", "valve", 862, 330, label="Bypass", readouts=[_read("hw_bypass_valve_position", "percent", "BP")]),
     ]
+    hx0 = 340
     edges = [
-        _edge("e-boi-pump", "boiler", "pump", "M 138 400 L 138 440", medium="hw_hot", flow_role="hw_loop_flow_m3s", temp_role="supply_hot_water_temperature"),
-        _edge("e-pump-hws", "pump", "sup_hdr", "M 138 465 L 138 330 Q 220 175 300 175", medium="hw_hot", flow_role="hw_loop_flow_m3s", temp_role="supply_hot_water_temperature"),
-        _edge("e-hws-main", "sup_hdr", "sup_hdr", "M 300 175 H 1020", medium="hw_hot", flow_role="hw_loop_flow_m3s", temp_role="supply_hot_water_temperature"),
-        _edge("e-hwr-main", "ret_hdr", "ret_hdr", "M 300 485 H 1020", medium="hw_return", flow_role="hw_loop_flow_m3s", temp_role="return_hot_water_temperature"),
-        _edge("e-ret-pump", "ret_hdr", "pump", "M 300 485 L 175 485 L 138 500", medium="hw_return", flow_role="hw_loop_flow_m3s", temp_role="return_hot_water_temperature"),
-        _edge("e-dp-tie", "sup_hdr", "dp", "M 380 175 L 360 300", medium="hw", flow_role="hw_differential_pressure_pa"),
-        _edge("e-bypass-sup", "sup_hdr", "bypass", "M 1020 175 L 1040 280", medium="bypass", flow_role="hw_bypass_valve_position"),
-        _edge("e-bypass-ret", "bypass", "ret_hdr", "M 1040 380 L 1040 485", medium="bypass", flow_role="hw_bypass_valve_position"),
+        _edge(
+            "e-boi-pump",
+            "boiler",
+            "pump",
+            f"M {boi_x} {boi_y + 28} L {boi_x} {pump_y - 28}",
+            medium="hw_hot",
+            flow_role="hw_loop_flow_m3s",
+            temp_role="supply_hot_water_temperature",
+        ),
+        _edge(
+            "e-pump-hws",
+            "pump",
+            "sup_hdr",
+            f"M {boi_x + 32} {pump_y} L {hx0 - 20} {pump_y} L {hx0 - 20} {hws_y} L {hx0} {hws_y}",
+            medium="hw_hot",
+            flow_role="hw_loop_flow_m3s",
+            temp_role="supply_hot_water_temperature",
+        ),
+        _edge("e-hws-main", "sup_hdr", "sup_hdr", f"M {hx0} {hws_y} H 850", medium="hw_hot", flow_role="hw_loop_flow_m3s", temp_role="supply_hot_water_temperature"),
+        _edge("e-hwr-main", "ret_hdr", "ret_hdr", f"M {hx0} {hwr_y} H 850", medium="hw_return", flow_role="hw_loop_flow_m3s", temp_role="return_hot_water_temperature"),
+        _edge(
+            "e-ret-pump",
+            "ret_hdr",
+            "pump",
+            f"M {hx0} {hwr_y} L {boi_x - 20} {hwr_y} L {boi_x - 20} {pump_y + 8} L {boi_x - 12} {pump_y + 12}",
+            medium="hw_return",
+            flow_role="hw_loop_flow_m3s",
+            temp_role="return_hot_water_temperature",
+        ),
+        _edge("e-dp-tie", "sup_hdr", "dp", f"M {hx0 + 40} {hws_y + 40} L 295 268", medium="hw", flow_role="hw_differential_pressure_pa"),
+        _edge("e-bypass-sup", "sup_hdr", "bypass", "M 850 175 L 862 260", medium="bypass", flow_role="hw_bypass_valve_position"),
+        _edge("e-bypass-ret", "bypass", "ret_hdr", "M 862 400 L 862 485", medium="bypass", flow_role="hw_bypass_valve_position"),
     ]
     for i, zone in enumerate(zones):
-        vx, vy = _vav_positions(len(zones), x0=300, y1=330, y2=430, cols=6, gap=124)[i]
+        vx, vy = _vav_positions(len(zones), x0=390, y1=318, y2=408, cols=5, gap=118)[i]
         short = _zone_label(zone)
         nid = f"rhv-{zone}"
+        coil_y = vy + 38
         nodes.append(
             _node(
                 nid,
@@ -235,17 +265,14 @@ def build_waterside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
         )
         edges.append(
             _edge(
-                f"e-hws-{zone}",
+                f"e-branch-{zone}",
                 "sup_hdr",
-                nid,
-                f"M {vx} {hws_y} L {vx} {hws_y + 70} L {vx} 290",
+                "ret_hdr",
+                f"M {vx} {hws_y} L {vx} {vy} L {vx} {coil_y} L {vx} {hwr_y}",
                 medium="hw_hot",
                 flow_role="hw_loop_flow_m3s",
                 temp_role="supply_hot_water_temperature",
             )
-        )
-        edges.append(
-            _edge(f"e-ret-{zone}", nid, "ret_hdr", f"M {vx} 370 L {vx} {hwr_y - 20}", medium="hw_return", flow_role="hw_loop_flow_m3s")
         )
     design = float((pump.get("design") or {}).get("design_flow_m3s") or 0.0118)
     return {
@@ -255,6 +282,6 @@ def build_waterside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
         "design": {"pump_m3s": design},
         "nodes": nodes,
         "edges": edges,
-        "viewBox": "0 0 1120 660",
+        "viewBox": "40 0 1040 680",
         "vav_zones": zones,
     }

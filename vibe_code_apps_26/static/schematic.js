@@ -25,8 +25,11 @@
       case "coil_heat":
       case "reheat":
         return `<g class="icon-coil heat"><rect x="-24" y="-18" width="48" height="36" rx="3" class="coil-frame"/>${[...Array(5)].map((_, i) => `<line x1="${-18 + i * 8}" y1="-12" x2="${-18 + i * 8}" y2="12" class="fin"/>`).join("")}</g>`;
-      case "damper":
-        return `<g class="icon-damper"><rect x="-22" y="-12" width="44" height="24" rx="2" class="frame"/><g transform="rotate(${damperAngle(n.id === "oa" ? "outdoor_air_intake_damper_position" : n.id === "ra" ? "return_air_damper_position" : "exhaust_air_damper_position")})"><rect x="-18" y="-3" width="36" height="6" class="blade"/></g></g>`;
+      case "damper": {
+        const role = n.id === "oa" ? "outdoor_air_intake_damper_position" : n.id === "ra" ? "return_air_damper_position" : "exhaust_air_damper_position";
+        const ang = damperAngle(role);
+        return `<g class="icon-damper"><rect x="-22" y="-12" width="44" height="24" rx="2" class="frame"/><g class="damper-blades" transform="rotate(${ang})"><rect x="-18" y="-4" width="36" height="4" class="blade"/><rect x="-18" y="0" width="36" height="4" class="blade" opacity="0.55"/></g></g>`;
+      }
       case "valve":
       case "valve_2way": {
         const role = (n.readouts || [])[0]?.role || "hw_bypass_valve_position";
@@ -34,20 +37,23 @@
         return `<g class="icon-valve"><circle r="16" class="valve-body"/><g transform="rotate(${ang})"><rect x="-14" y="-2.5" width="28" height="5" class="blade"/></g></g>`;
       }
       case "mixing_box":
-        return `<g><polygon points="-28,-22 28,-22 34,0 28,22 -28,22 -34,0" class="mix-box"/></g>`;
+        return `<g class="icon-mix"><rect x="-34" y="-26" width="68" height="52" rx="6" class="mix-shell"/><path d="M-22 -6 L22 10 M-22 10 L22 -6" stroke="#38bdf8" stroke-width="2" fill="none" opacity="0.75"/><circle r="4" fill="#64748b"/><text y="36" text-anchor="middle" class="badge-lbl">MIX</text></g>`;
       case "vav":
         return `<rect class="vav-box" x="-26" y="-18" width="52" height="36" rx="4"/>`;
       case "sensor":
-        return `<g><circle r="14" class="sensor-glass"/><line x1="-8" y1="0" x2="8" y2="0" class="sensor-needle"/></g>`;
+        return `<g class="icon-sensor"><circle r="20" class="sensor-glass"/><circle r="15" fill="none" stroke="#38bdf8" stroke-width="1"/><path d="M-10 10 L0 -12 L10 10 Z" fill="#1e293b" stroke="#475569" stroke-width="1"/><line x1="0" y1="-12" x2="0" y2="8" stroke="#fbbf24" stroke-width="2" class="sensor-needle"/><circle r="3" cy="10" fill="#38bdf8"/></g>`;
       default:
         return `<rect x="-28" y="-20" width="56" height="40" rx="4" class="eq-box"/>`;
     }
   }
 
   function badgeAnchor(kind) {
-    if (kind === "vav" || kind === "reheat" || kind === "valve") return "east";
-    if (kind === "damper" || kind === "header") return "west";
-    return "south";
+    if (kind === "damper") return "east";
+    if (kind === "mixing_box") return "south";
+    if (kind === "sensor") return "south";
+    if (kind === "vav" || kind === "reheat" || kind === "valve" || kind === "valve_2way") return "below";
+    if (kind === "boiler" || kind === "pump" || kind === "fan" || kind === "header") return "below";
+    return "below";
   }
 
   function badgeGroup(n, pts, design) {
@@ -56,38 +62,39 @@
       .filter((row) => row.f);
     if (!specs.length) return "";
     const anchor = badgeAnchor(n.kind);
-    const bw = 112;
+    const bw = 108;
     const bh = 20;
-    const gap = 22;
+    const stack = bh + 4;
     const parts = [];
     specs.forEach((row, bi) => {
       const { f } = row;
-      let ox = 0;
-      let oy = 44 + bi * gap;
+      const badgeW = bw;
+      let ox = -bw / 2;
+      let oy = 28 + bi * stack;
       let lx = 0;
-      let ly = 32;
-      if (anchor === "east") {
-        ox = 58;
-        oy = -28 + bi * gap;
-        lx = 28;
+      let ly = 18;
+      if (anchor === "south") {
+        ox = -badgeW / 2;
+        oy = 32 + bi * stack;
+        lx = 0;
+        ly = 22;
+      } else if (anchor === "east") {
+        ox = 36;
+        oy = -14 + bi * stack;
+        lx = 24;
         ly = 0;
       } else if (anchor === "west") {
-        ox = -58 - bw;
-        oy = -12 + bi * gap;
-        lx = -26;
+        ox = -42 - bw;
+        oy = -8 + bi * stack;
+        lx = -24;
         ly = 0;
-      } else if (anchor === "south" && specs.length > 2) {
-        ox = bi % 2 === 0 ? -bw - 8 : 8;
-        oy = 44 + Math.floor(bi / 2) * gap;
-        lx = bi % 2 === 0 ? -24 : 24;
-        ly = 28;
       }
       parts.push(
-        `<line class="badge-leader" x1="${lx}" y1="${ly}" x2="${ox + bw / 2}" y2="${oy + bh / 2}" />`,
+        `<line class="badge-leader" x1="${lx}" y1="${ly}" x2="${ox + badgeW / 2}" y2="${oy + bh / 2}" />`,
         `<g class="value-badge" transform="translate(${ox}, ${oy})">` +
-          `<rect x="0" y="0" width="${bw}" height="${bh}" rx="5" class="badge-bg"/>` +
-          `<text class="badge-lbl" x="6" y="13">${f.label}</text>` +
-          `<text class="badge-val" x="${bw - 6}" y="13" text-anchor="end">${f.text}</text>` +
+          `<rect x="0" y="0" width="${badgeW}" height="${bh}" rx="5" class="badge-bg"/>` +
+          `<text class="badge-lbl" x="5" y="13">${f.label}</text>` +
+          `<text class="badge-val" x="${badgeW - 5}" y="13" text-anchor="end">${f.text}</text>` +
           `</g>`
       );
     });
@@ -205,6 +212,61 @@
     const tf = g.getAttribute("transform") || "";
     const m = tf.match(/translate\(\s*([-\d.]+)(?:[\s,]+([-\d.]+))?/);
     return { x: m ? Number(m[1]) : 0, y: m ? Number(m[2] || 0) : 0 };
+  }
+
+  function badgeRootBox(_svg, badge) {
+    const node = badge.closest(".schem-node");
+    if (!node) return null;
+    const nodePos = parseTranslate(node);
+    const badgePos = parseTranslate(badge);
+    const rect = badge.querySelector("rect");
+    const w = Number(rect?.getAttribute("width") || 108);
+    const h = Number(rect?.getAttribute("height") || 20);
+    const xmin = nodePos.x + badgePos.x;
+    const ymin = nodePos.y + badgePos.y;
+    return {
+      xmin,
+      xmax: xmin + w,
+      ymin,
+      ymax: ymin + h,
+      id: node.dataset.nodeId || "",
+    };
+  }
+
+  function boxesIntersect(a, b) {
+    return !(a.xmax <= b.xmin || b.xmax <= a.xmin || a.ymax <= b.ymin || b.ymax <= a.ymin);
+  }
+
+  function verifyBadges(svg, pad = 6) {
+    const vb = svg.viewBox.baseVal;
+    const boxes = [];
+    const failures = { outOfView: [], intersections: [] };
+    svg.querySelectorAll(".value-badge").forEach((badge) => {
+      const b = badgeRootBox(svg, badge, vb);
+      if (b) boxes.push(b);
+    });
+    const xmin = vb.x + pad;
+    const xmax = vb.x + vb.width - pad;
+    const ymin = vb.y + pad;
+    const ymax = vb.y + vb.height - pad;
+    boxes.forEach((b) => {
+      if (b.xmin < xmin || b.xmax > xmax || b.ymin < ymin || b.ymax > ymax) {
+        failures.outOfView.push({ id: b.id, xmin: b.xmin, xmax: b.xmax, ymin: b.ymin, ymax: b.ymax });
+      }
+    });
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        if (boxesIntersect(boxes[i], boxes[j])) {
+          failures.intersections.push({ a: boxes[i].id, b: boxes[j].id });
+        }
+      }
+    }
+    return {
+      ok: failures.outOfView.length === 0 && failures.intersections.length === 0,
+      count: boxes.length,
+      outOfView: failures.outOfView.slice(0, 6),
+      intersections: failures.intersections.slice(0, 8),
+    };
   }
 
   function verifyZonesInViewport(svg, pad = 52) {
@@ -334,5 +396,12 @@
     };
   }
 
-  window.VibeSchematic = { renderTopology, startParticles, verifyParticlesOnPipes, verifyZonesInViewport, STROKE_CLIP };
+  window.VibeSchematic = {
+    renderTopology,
+    startParticles,
+    verifyParticlesOnPipes,
+    verifyZonesInViewport,
+    verifyBadges,
+    STROKE_CLIP,
+  };
 })();

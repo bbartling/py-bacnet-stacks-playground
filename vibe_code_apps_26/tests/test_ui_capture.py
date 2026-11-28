@@ -112,6 +112,14 @@ def test_hub_and_domain_sims_live(live_server: str) -> None:
             )
             assert zones.get("count", 0) >= 1, zones
             assert zones.get("ok"), f"zones clipped: {zones.get('failures')}"
+            badges = page.evaluate(
+                """() => {
+                  const svg = document.getElementById('schem-svg');
+                  return window.VibeSchematic.verifyBadges(svg, 8);
+                }"""
+            )
+            assert badges.get("count", 0) >= 4, badges
+            assert badges.get("ok"), f"badge layout: {badges.get('intersections')} {badges.get('outOfView')}"
             with urllib.request.urlopen(base + api, timeout=5) as r:
                 state = json.loads(r.read().decode())
             _badge_sanity(state)
