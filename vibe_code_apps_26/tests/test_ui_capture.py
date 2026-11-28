@@ -104,6 +104,14 @@ def test_hub_and_domain_sims_live(live_server: str) -> None:
             )
             assert particles.get("count", 0) >= 8, particles
             assert particles.get("ok"), f"particles off pipes: {particles.get('failures')}"
+            zones = page.evaluate(
+                """() => {
+                  const svg = document.getElementById('schem-svg');
+                  return window.VibeSchematic.verifyZonesInViewport(svg);
+                }"""
+            )
+            assert zones.get("count", 0) >= 1, zones
+            assert zones.get("ok"), f"zones clipped: {zones.get('failures')}"
             with urllib.request.urlopen(base + api, timeout=5) as r:
                 state = json.loads(r.read().decode())
             _badge_sanity(state)

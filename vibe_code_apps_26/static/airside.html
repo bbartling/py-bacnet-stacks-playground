@@ -24,22 +24,20 @@
       <label><input type="checkbox" id="ctl-reduced-motion" /> Reduced motion</label>
     </div>
   </header>
-  <div class="lab-upper">
-    <section class="card schem-card">
-      <div class="schem-toolbar">
-        <h3>Airside schematic <span id="claim-tag" class="mono curve-src"></span></h3>
-        <label class="drag-label schem-ctl">Supply fan VFD <input id="ctl-fan" type="range" min="15" max="100" value="72" /></label>
-      </div>
-      <div class="schem-wrap schem-wide">
-        <svg id="schem-svg" class="pid schem" aria-label="Airside schematic"></svg>
-      </div>
-    </section>
+  <section class="lab-schematic-row card schem-card">
+    <div class="schem-toolbar">
+      <h3>Airside schematic <span id="claim-tag" class="mono curve-src"></span></h3>
+      <label class="drag-label schem-ctl">Supply fan VFD <input id="ctl-fan" type="range" min="15" max="100" value="72" /></label>
+    </div>
+    <div class="schem-wrap schem-hero">
+      <svg id="schem-svg" class="pid schem" aria-label="Airside schematic"></svg>
+    </div>
+  </section>
+  <div class="lab-dashboard-row">
     <section class="card curve-panel">
       <h3>Fan curve + system <span id="curve-src" class="mono curve-src"></span></h3>
       <canvas id="chart-curve" class="curve-lg"></canvas>
     </section>
-  </div>
-  <div class="lab-lower">
     <section class="card trend-panel">
       <h3>Live trend strip</h3>
       <canvas id="chart-trends" class="trend wide"></canvas>

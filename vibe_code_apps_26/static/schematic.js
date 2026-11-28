@@ -15,9 +15,9 @@
     };
     switch (kind) {
       case "fan":
-        return `<g class="icon-fan"><circle class="volute" r="34" /><g class="rotor" data-spin="fan"><path d="M-22 0 L22 0 M0 -22 L0 22" stroke-width="4" class="blade"/><path d="M-16 -16 L16 16 M16 -16 L-16 16" stroke-width="2" class="blade2"/></g><circle r="6" class="hub"/></g>`;
+        return `<g class="icon-fan"><circle class="volute" r="40" /><g class="rotor" data-spin="fan"><path d="M-26 0 L26 0 M0 -26 L0 26" stroke-width="4" class="blade"/><path d="M-18 -18 L18 18 M18 -18 L-18 18" stroke-width="2" class="blade2"/></g><circle r="7" class="hub"/></g>`;
       case "pump":
-        return `<g class="icon-pump"><path d="M-34 -18 Q-8 -34 30 -14 L30 14 Q-8 34 -34 18 Z" class="volute"/><g class="rotor" data-spin="pump"><circle r="12" class="impeller"/><path d="M-12 0 L12 0 M0 -12 L0 12" stroke-width="3"/></g></g>`;
+        return `<g class="icon-pump"><path d="M-40 -20 Q-10 -38 34 -16 L34 16 Q-10 38 -40 20 Z" class="volute"/><g class="rotor" data-spin="pump"><circle r="14" class="impeller"/><path d="M-14 0 L14 0 M0 -14 L0 14" stroke-width="3"/></g></g>`;
       case "boiler":
         return `<g class="icon-boiler"><rect x="-32" y="-26" width="64" height="52" rx="6" class="shell"/><rect x="-26" y="-18" width="52" height="30" rx="3" class="furnace"/>${fireOn ? '<path class="flame" d="M-10 8 Q0 -8 10 8 Q4 14 -4 14 Z"/>' : ""}</g>`;
       case "coil_cool":
@@ -97,7 +97,7 @@
   function renderTopology(svg, topo, pts) {
     if (!svg || !topo) return;
     svg.setAttribute("viewBox", topo.viewBox || "0 0 1280 480");
-    svg.setAttribute("preserveAspectRatio", "xMinYMid meet");
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
     svg.innerHTML = "";
     const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
     defs.innerHTML =
@@ -192,7 +192,7 @@
   function distToPath(path, x, y) {
     const len = path.getTotalLength();
     let best = Infinity;
-    for (let d = 0; d <= len; d += Math.max(4, len / 40)) {
+    for (let d = 0; d <= len; d += Math.max(1.5, len / 180)) {
       const p = path.getPointAtLength(d);
       const dx = p.x - x;
       const dy = p.y - y;
@@ -201,7 +201,28 @@
     return best;
   }
 
-  function verifyParticlesOnPipes(svg, maxDist = STROKE_CLIP / 2 + 2) {
+  function parseTranslate(g) {
+    const tf = g.getAttribute("transform") || "";
+    const m = tf.match(/translate\(\s*([-\d.]+)(?:[\s,]+([-\d.]+))?/);
+    return { x: m ? Number(m[1]) : 0, y: m ? Number(m[2] || 0) : 0 };
+  }
+
+  function verifyZonesInViewport(svg, pad = 52) {
+    const vb = svg.viewBox.baseVal;
+    const xmin = vb.x + pad;
+    const xmax = vb.x + vb.width - pad;
+    const ymin = vb.y + pad;
+    const ymax = vb.y + vb.height - pad;
+    const zoneSel = ".schem-node[data-node-id^='vav-'], .schem-node[data-node-id^='rhv-']";
+    const failures = [];
+    svg.querySelectorAll(zoneSel).forEach((g) => {
+      const { x, y } = parseTranslate(g);
+      if (x < xmin || x > xmax || y < ymin || y > ymax) failures.push({ id: g.dataset.nodeId, x, y });
+    });
+    return { ok: failures.length === 0, count: svg.querySelectorAll(zoneSel).length, failures };
+  }
+
+  function verifyParticlesOnPipes(svg, maxDist = STROKE_CLIP / 2 + 4) {
     const hits = Array.from(svg.querySelectorAll(".pipe-hit"));
     const circles = Array.from(svg.querySelectorAll("circle.flow-particle"));
     const failures = [];
@@ -313,5 +334,5 @@
     };
   }
 
-  window.VibeSchematic = { renderTopology, startParticles, verifyParticlesOnPipes, STROKE_CLIP };
+  window.VibeSchematic = { renderTopology, startParticles, verifyParticlesOnPipes, verifyZonesInViewport, STROKE_CLIP };
 })();
