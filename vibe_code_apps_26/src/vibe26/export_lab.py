@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -38,6 +39,24 @@ def package_relpath(path: Path | str) -> str:
 def resolve_package_path(path: str | Path) -> Path:
     path = Path(path)
     return path if path.is_absolute() else PACKAGE_ROOT / path
+
+
+def resolve_epw_path(explicit: Path | str | None = None) -> Path:
+    if explicit:
+        p = Path(explicit)
+        if p.is_file():
+            return p.resolve()
+        raise FileNotFoundError(f"EPW not found: {p}")
+    env = (os.environ.get("VIBE26_EPW") or "").strip()
+    if env:
+        p = Path(env)
+        if p.is_file():
+            return p.resolve()
+        raise FileNotFoundError(f"VIBE26_EPW not found: {p}")
+    if not DEFAULT_EPW.is_file():
+        raise FileNotFoundError(f"Bundled EPW missing: {DEFAULT_EPW}")
+    return DEFAULT_EPW.resolve()
+
 
 def _read_eplus_csv(run_dir: Path) -> pd.DataFrame | None:
     csv_path = run_dir / "eplusout.csv"

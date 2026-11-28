@@ -16,9 +16,19 @@ from .pipeline import run_lab
 
 def _cmd_lab_run(args: argparse.Namespace) -> int:
     out = Path(args.out)
-    bundle = run_lab(out, rdf_path=Path(args.rdf) if args.rdf else None, run_sim=not args.no_eplus)
-    print(json.dumps({"ok": True, "out": str(out), "simulation": bundle.get("simulation")}, indent=2))
-    return 0 if bundle.get("simulation", {}).get("returncode") in (0, None) else 1
+    epw = Path(args.epw) if args.epw else None
+    bundle = run_lab(
+        out,
+        rdf_path=Path(args.rdf) if args.rdf else None,
+        epw_path=epw,
+        run_sim=not args.no_eplus,
+    )
+    sim = bundle.get("simulation") or {}
+    ok = True
+    if sim.get("ran"):
+        ok = sim.get("returncode") == 0
+    print(json.dumps({"ok": ok, "out": str(out), "simulation": sim}, indent=2))
+    return 0 if ok else 1
 
 
 def _cmd_fixture(args: argparse.Namespace) -> int:
@@ -64,6 +74,11 @@ def main(argv: list[str] | None = None) -> int:
     run_p = lab_sub.add_parser("run", help="RDF → IDF → optional E+ → bundle")
     run_p.add_argument("--rdf", default="")
     run_p.add_argument("--out", default=".artifacts/vibe26_lab")
+    run_p.add_argument(
+        "--epw",
+        default="",
+        help="Weather file (default: bundled slice or VIBE26_EPW env)",
+    )
     run_p.add_argument("--no-eplus", action="store_true", help="Skip EnergyPlus; export fixture bundle")
     run_p.set_defaults(func=_cmd_lab_run)
 

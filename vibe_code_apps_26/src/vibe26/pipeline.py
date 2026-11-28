@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .energyplus_runner import energyplus_available, run_energyplus
-from .export_lab import DEFAULT_EPW, build_lab_bundle, write_lab_bundle
+from .export_lab import build_lab_bundle, resolve_epw_path, write_lab_bundle
 from .idf_builder import build_idf_from_rdf
 from .rdf_model import load_rdf
 from .sizing import parse_sizing_inventory, write_inventory_json
@@ -23,12 +23,12 @@ def run_lab(
     model = load_rdf(rdf_path)
     idf = build_idf_from_rdf(model, out_dir / "generated.idf")
     run_dir = out_dir / "eplus_out"
-    epw = Path(epw_path or DEFAULT_EPW)
+    epw = resolve_epw_path(epw_path)
 
-    sim_meta = {"ran": False, "returncode": None}
+    sim_meta = {"ran": False, "returncode": None, "epw": str(epw)}
     if run_sim and energyplus_available():
         proc = run_energyplus(idf, epw, run_dir)
-        sim_meta = {"ran": True, "returncode": proc.returncode}
+        sim_meta = {"ran": True, "returncode": proc.returncode, "epw": str(epw)}
         inv = parse_sizing_inventory(run_dir)
         write_inventory_json(inv, out_dir / "sizing_inventory.json")
     elif run_sim:
