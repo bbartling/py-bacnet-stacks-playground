@@ -3,7 +3,7 @@
   "use strict";
 
   const C = window.VibeSimCommon;
-  const STROKE_CLIP = 14;
+  const STROKE_CLIP = 18;
 
   function equipmentGraphic(kind, n, pts) {
     const fireOn = Number(pts?.boiler_operating_status || 0) > 0.5;
@@ -46,7 +46,8 @@
     }
   }
 
-  function badgeAnchor(kind) {
+  function badgeAnchor(kind, nodeId) {
+    if (nodeId === "bypass") return "below";
     if (kind === "damper") return "east";
     if (kind === "mixing_box") return "south";
     if (kind === "sensor") return "south";
@@ -79,7 +80,7 @@
       .map((spec) => ({ spec, f: C.formatRole(pts, spec, design) }))
       .filter((row) => row.f);
     if (!specs.length) return "";
-    const anchor = badgeAnchor(n.kind);
+    const anchor = badgeAnchor(n.kind, n.id);
     const bw = 108;
     const bh = 20;
     const stack = bh + 4;
@@ -163,7 +164,8 @@
 
       const hit = document.createElementNS("http://www.w3.org/2000/svg", "path");
       hit.setAttribute("d", e.path);
-      hit.setAttribute("class", "pipe-hit " + (e.medium || "supply"));
+      const conv = e.conveyance === "pipe" ? "pipe-md" : "duct";
+      hit.setAttribute("class", `pipe-hit ${conv} ` + (e.medium || "supply"));
       hit.dataset.edgeId = e.id;
       hit.dataset.flowRole = e.flow_role || "";
       hit.dataset.tempRole = e.temp_role || "";
@@ -172,11 +174,13 @@
       edgeG.appendChild(hit);
       const outer = document.createElementNS("http://www.w3.org/2000/svg", "path");
       outer.setAttribute("d", e.path);
-      outer.setAttribute("class", "pipe-outer " + (e.medium || "supply"));
+      outer.setAttribute("class", `pipe-outer ${conv} ` + (e.medium || "supply"));
+      outer.setAttribute("stroke-linejoin", "round");
       edgeG.appendChild(outer);
       const inner = document.createElementNS("http://www.w3.org/2000/svg", "path");
       inner.setAttribute("d", e.path);
-      inner.setAttribute("class", "pipe-inner " + (e.medium || "supply"));
+      inner.setAttribute("class", `pipe-inner ${conv} ` + (e.medium || "supply"));
+      inner.setAttribute("stroke-linejoin", "round");
       edgeG.appendChild(inner);
     });
     content.appendChild(edgeG);
@@ -296,6 +300,57 @@
       (badge.id.startsWith("vav-") && icon.id.startsWith("rh-")) ||
       (badge.id.startsWith("rhv-") && icon.id.startsWith("rhcoil-"));
     return pair;
+  }
+
+  function pathSegmentsOrthogonal(d) {
+    const tokens = d.trim().match(/[MLHV][^MLHV]*/gi) || [];
+    let x = 0;
+    let y = 0;
+    const failures = [];
+    tokens.forEach((tok, ti) => {
+      const cmd = tok[0].toUpperCase();
+      const nums = tok
+        .slice(1)
+        .trim()
+        .split(/[\s,]+/)
+        .filter(Boolean)
+        .map(Number);
+      if (cmd === "M") {
+        x = nums[0];
+        y = nums[1];
+        return;
+      }
+      if (cmd === "L" && nums.length >= 2) {
+        const nx = nums[0];
+        const ny = nums[1];
+        const dx = Math.abs(nx - x);
+        const dy = Math.abs(ny - y);
+        if (dx > 0.5 && dy > 0.5) {
+          failures.push({ seg: ti, x, y, nx, ny, d });
+        }
+        x = nx;
+        y = ny;
+        return;
+      }
+      if (cmd === "H") {
+        x = nums[0];
+        return;
+      }
+      if (cmd === "V") {
+        y = nums[0];
+      }
+    });
+    return failures;
+  }
+
+  function verifyOrthogonalEdges(svg) {
+    const failures = [];
+    svg.querySelectorAll(".pipe-hit").forEach((path) => {
+      const d = path.getAttribute("d") || "";
+      const bad = pathSegmentsOrthogonal(d);
+      bad.forEach((b) => failures.push({ edgeId: path.dataset.edgeId, ...b }));
+    });
+    return { ok: failures.length === 0, count: svg.querySelectorAll(".pipe-hit").length, failures: failures.slice(0, 8) };
   }
 
   function verifyBadges(svg, pad = 6) {
@@ -476,6 +531,7 @@
     verifyParticlesOnPipes,
     verifyZonesInViewport,
     verifyBadges,
+    verifyOrthogonalEdges,
     STROKE_CLIP,
   };
 })();

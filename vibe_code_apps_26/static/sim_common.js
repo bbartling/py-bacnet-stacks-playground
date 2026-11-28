@@ -153,7 +153,31 @@
         refresh();
       };
     }
+    const theme = $("ctl-theme");
+    if (theme) {
+      theme.checked = document.documentElement.dataset.theme === "dark";
+      theme.onchange = () => {
+        document.documentElement.dataset.theme = theme.checked ? "dark" : "light";
+        try {
+          localStorage.setItem("vibe26-theme", document.documentElement.dataset.theme);
+        } catch (_e) {
+          /* ignore */
+        }
+        refresh();
+      };
+    }
   }
+
+  function applyStoredTheme() {
+    try {
+      const t = localStorage.getItem("vibe26-theme");
+      if (t === "dark" || t === "light") document.documentElement.dataset.theme = t;
+    } catch (_e) {
+      /* ignore */
+    }
+    if (!document.documentElement.dataset.theme) document.documentElement.dataset.theme = "light";
+  }
+  applyStoredTheme();
 
   function trendHistory() {
     const buckets = {};

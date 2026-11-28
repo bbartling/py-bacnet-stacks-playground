@@ -1,17 +1,50 @@
-:root {
+:root,
+html[data-theme="light"] {
+  --bg: #e4e9ef;
+  --panel: #ffffff;
+  --panel2: #f4f6f8;
+  --text: #1a2332;
+  --muted: #5a6b7d;
+  --accent: #0b6bcb;
+  --teal: #0d7a6f;
+  --amber: #b45309;
+  --good: #15803d;
+  --warn: #c2410c;
+  --bad: #b91c1c;
+  --line: #c5ced8;
+  --schem-bg: #f7f9fc;
+  --schem-eq-fill: #ffffff;
+  --schem-eq-stroke: #5c6b7a;
+  --schem-lbl: #2d3748;
+  --badge-bg: #ffffff;
+  --badge-stroke: #c5ced8;
+  --badge-lbl: #5a6b7d;
+  --badge-val: #0d7a6f;
+  --duct-outer-a: 0.2;
+  --mono: ui-monospace, "Cascadia Code", "IBM Plex Mono", Consolas, monospace;
+}
+html[data-theme="dark"] {
   --bg: #0a0e14;
   --panel: #121820;
   --panel2: #0f1520;
   --text: #dbe7f3;
-  --muted: #7d93ad;
+  --muted: #9fb0c4;
   --accent: #38bdf8;
   --teal: #2dd4bf;
   --amber: #fbbf24;
   --good: #4ade80;
   --warn: #fb923c;
   --bad: #f87171;
-  --line: #243044;
-  --mono: ui-monospace, "Cascadia Code", "IBM Plex Mono", Consolas, monospace;
+  --line: #3d4f66;
+  --schem-bg: #101722;
+  --schem-eq-fill: #15202e;
+  --schem-eq-stroke: #6b8199;
+  --schem-lbl: #e8eff8;
+  --badge-bg: rgba(22, 32, 46, 0.94);
+  --badge-stroke: #4a5f78;
+  --badge-lbl: #9fb0c4;
+  --badge-val: #5eead4;
+  --duct-outer-a: 0.28;
 }
 html[data-contrast="high"] {
   --text: #ffffff;
@@ -26,6 +59,9 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 sys
 .hdr-compact {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
   padding: 8px 14px; border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+html[data-theme="dark"] .hdr-compact {
   background: linear-gradient(180deg, #101825, #0a0e14);
 }
 .hdr-brand { display: flex; align-items: baseline; gap: 10px; flex: 1 1 280px; min-width: 0; }
@@ -147,7 +183,11 @@ button:hover, button.active { border-color: var(--accent); color: var(--accent);
   width: 100%;
   height: 100%;
   min-height: 100%;
-  background: linear-gradient(180deg, #0a0f16, #0d1420);
+  background: var(--schem-bg);
+  border-top: 1px solid var(--line);
+}
+html[data-theme="light"] .schem-hero .schem {
+  background: linear-gradient(180deg, #eef2f6, #f7f9fc);
 }
 .schem .flow-particle { pointer-events: none; }
 .curve-lg { width: 100%; min-height: 300px; display: block; }
@@ -177,28 +217,40 @@ button:hover, button.active { border-color: var(--accent); color: var(--accent);
 .tb-steps li.running::before { content: "▸"; color: var(--accent); }
 .tb-steps li.active { box-shadow: 0 0 0 1px var(--accent); }
 @keyframes step-pulse { 50% { opacity: 0.85; } }
-.schem .lbl { fill: #e2e8f0; font-size: 13px; font-weight: 600; }
-.schem .badge-leader { stroke: #475569; stroke-width: 1; opacity: 0.65; }
-.schem .pipe-outer { fill: none; stroke-width: 9; stroke-linecap: round; opacity: 0.25; }
-.schem .pipe-inner { fill: none; stroke-width: 4; stroke-linecap: round; opacity: 0.9; }
-.schem .pipe-outer.oa, .schem .pipe-inner.oa { stroke: #60a5fa; }
-.schem .pipe-outer.supply, .schem .pipe-inner.supply { stroke: #38bdf8; }
-.schem .pipe-outer.return, .schem .pipe-inner.return { stroke: #94a3b8; }
-.schem .pipe-outer.hw_hot, .schem .pipe-inner.hw_hot { stroke: #f472b6; }
-.schem .pipe-outer.hw_return, .schem .pipe-inner.hw_return { stroke: #fb923c; }
-.schem .pipe-outer.bypass, .schem .pipe-inner.bypass { stroke: #c4b5fd; stroke-dasharray: none; }
+.schem .lbl { fill: var(--schem-lbl); font-size: 12px; font-weight: 600; }
+.schem .badge-leader { stroke: var(--schem-eq-stroke); stroke-width: 1; opacity: 0.55; }
+.schem .pipe-outer { fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: var(--duct-outer-a); }
+.schem .pipe-inner { fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0.95; }
+.schem .pipe-outer.duct { stroke-width: 14; }
+.schem .pipe-inner.duct { stroke-width: 5; }
+.schem .pipe-outer.pipe-md { stroke-width: 9; }
+.schem .pipe-inner.pipe-md { stroke-width: 3.5; }
+html[data-theme="light"] .schem .pipe-outer.oa, html[data-theme="light"] .schem .pipe-inner.oa { stroke: #2563eb; }
+html[data-theme="light"] .schem .pipe-outer.supply, html[data-theme="light"] .schem .pipe-inner.supply { stroke: #0284c7; }
+html[data-theme="light"] .schem .pipe-outer.return, html[data-theme="light"] .schem .pipe-inner.return { stroke: #64748b; }
+html[data-theme="light"] .schem .pipe-outer.hw_hot, html[data-theme="light"] .schem .pipe-inner.hw_hot { stroke: #db2777; }
+html[data-theme="light"] .schem .pipe-outer.hw_return, html[data-theme="light"] .schem .pipe-inner.hw_return { stroke: #ea580c; }
+html[data-theme="light"] .schem .pipe-outer.bypass, html[data-theme="light"] .schem .pipe-inner.bypass { stroke: #7c3aed; }
+html[data-theme="dark"] .schem .pipe-outer.oa, html[data-theme="dark"] .schem .pipe-inner.oa { stroke: #60a5fa; }
+html[data-theme="dark"] .schem .pipe-outer.supply, html[data-theme="dark"] .schem .pipe-inner.supply { stroke: #38bdf8; }
+html[data-theme="dark"] .schem .pipe-outer.return, html[data-theme="dark"] .schem .pipe-inner.return { stroke: #94a3b8; }
+html[data-theme="dark"] .schem .pipe-outer.hw_hot, html[data-theme="dark"] .schem .pipe-inner.hw_hot { stroke: #f472b6; }
+html[data-theme="dark"] .schem .pipe-outer.hw_return, html[data-theme="dark"] .schem .pipe-inner.hw_return { stroke: #fb923c; }
+html[data-theme="dark"] .schem .pipe-outer.bypass, html[data-theme="dark"] .schem .pipe-inner.bypass { stroke: #c4b5fd; }
+.schem .pipe-outer.bypass, .schem .pipe-inner.bypass { stroke-dasharray: none; }
 .schem .pipe-hit { fill: none; stroke: transparent; stroke-width: 12; }
 .schem-node.state-live .volute, .schem-node.state-live .shell { filter: url(#glow-good); }
 .schem-node.state-heat .shell { stroke: var(--warn); filter: url(#glow-soft); }
-.schem .volute, .schem .shell, .schem .coil-frame, .schem .vav-box, .schem .sensor-glass, .schem .valve-body, .schem .frame, .schem .mix-shell {
-  fill: #0b1220; stroke: var(--line); stroke-width: 1.4;
+.schem .volute, .schem .shell, .schem .coil-frame, .schem .vav-box, .schem .sensor-glass, .schem .valve-body, .schem .frame, .schem .mix-shell, .schem .eq-box {
+  fill: var(--schem-eq-fill); stroke: var(--schem-eq-stroke); stroke-width: 1.5;
 }
-.schem .mix-box { fill: #0b1220; stroke: var(--line); stroke-width: 1.4; }
-.schem .blade, .schem .fin { stroke: var(--accent); opacity: 0.85; }
+.schem .mix-box { fill: var(--schem-eq-fill); stroke: var(--schem-eq-stroke); stroke-width: 1.5; }
+.schem .blade, .schem .fin { stroke: var(--accent); opacity: 0.9; stroke-width: 1.5; }
 .schem .flame { fill: #fb923c; filter: url(#glow-soft); }
-.schem .badge-bg { fill: rgba(15, 23, 42, 0.92); stroke: #334155; stroke-width: 0.8; }
-.schem .badge-lbl { fill: var(--muted); font-size: 10px; font-family: var(--mono); }
-.schem .badge-val { fill: var(--teal); font-size: 11px; font-family: var(--mono); font-weight: 600; }
+.schem .badge-bg { fill: var(--badge-bg); stroke: var(--badge-stroke); stroke-width: 1; }
+.schem .badge-lbl { fill: var(--badge-lbl); font-size: 10px; font-family: var(--mono); }
+.schem .badge-val { fill: var(--badge-val); font-size: 11px; font-family: var(--mono); font-weight: 600; }
+.schem .value-badge { filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.08)); }
 .schem .rotor, .schem .impeller { stroke: var(--amber); fill: none; transform-origin: 0 0; }
 .schem .hub { fill: var(--amber); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }

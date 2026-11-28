@@ -36,7 +36,7 @@ def _tick(base: str, n: int = 8) -> None:
     urllib.request.urlopen(req, timeout=30)
 
 
-def record_domain_clip(browser, base: str, route: str, dest_stem: str) -> Path:
+def record_domain_clip(browser, base: str, route: str, dest_stem: str, *, theme: str = "light") -> Path:
     from playwright.sync_api import sync_playwright  # noqa: F401
 
     clip_dir = DOCS / "_clips"
@@ -48,6 +48,7 @@ def record_domain_clip(browser, base: str, route: str, dest_stem: str) -> Path:
     )
     page = context.new_page()
     page.goto(base + route)
+    page.evaluate("(t) => { document.documentElement.dataset.theme = t; }", theme)
     page.wait_for_function("() => window.VIBE26_READY === true", timeout=25_000)
     slider = "#ctl-fan" if "air" in route else "#ctl-pump"
     for pct in (30, 55, 80, 45, 65):
@@ -100,18 +101,34 @@ def run_capture(base: str, *, headless: bool = True) -> list[Path]:
                 "() => (document.getElementById('test-console')?.textContent || '').includes('Suite')",
                 timeout=15_000,
             )
-            path = DOCS / f"{stem}_full.png"
-            page.screenshot(path=str(path), full_page=True)
-            written.append(path)
-            print(f"wrote {path}")
-            path2 = DOCS / f"{stem}_schematic.png"
-            page.locator(panel).screenshot(path=str(path2))
-            written.append(path2)
-            print(f"wrote {path2}")
+            for theme in ("light", "dark"):
+                page.evaluate(
+                    """(theme) => { document.documentElement.dataset.theme = theme; }""",
+                    theme,
+                )
+                page.wait_for_timeout(200)
+                path = DOCS / f"{stem}_full_{theme}.png"
+                page.screenshot(path=str(path), full_page=True)
+                written.append(path)
+                print(f"wrote {path}")
+                path2 = DOCS / f"{stem}_schematic_{theme}.png"
+                page.locator(panel).screenshot(path=str(path2))
+                written.append(path2)
+                print(f"wrote {path2}")
+                if theme == "light":
+                    legacy = DOCS / f"{stem}_schematic.png"
+                    page.locator(panel).screenshot(path=str(legacy))
+                    written.append(legacy)
+                    print(f"wrote {legacy}")
             page.close()
 
         for route, stem in (("/airside", "acme_airside_anim"), ("/waterside", "acme_waterside_anim")):
-            clip = record_domain_clip(browser, base, route, stem)
+            for theme in ("light", "dark"):
+                clip = record_domain_clip(browser, base, route, f"{stem}_{theme}", theme=theme)
+                if clip.is_file():
+                    written.append(clip)
+                    print(f"wrote {clip}")
+            clip = record_domain_clip(browser, base, route, stem, theme="light")
             if clip.is_file():
                 written.append(clip)
                 print(f"wrote {clip}")
