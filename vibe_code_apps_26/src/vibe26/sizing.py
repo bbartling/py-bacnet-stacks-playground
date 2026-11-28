@@ -30,7 +30,7 @@ def _parse_eio(text: str) -> dict[str, list[dict[str, Any]]]:
     components: list[dict[str, Any]] = []
     for raw in text.splitlines():
         line = raw.strip()
-        if line.startswith("!"):
+        if not line or line.startswith("!"):
             continue
         if line.startswith("Zone Sizing Information"):
             parts = _split_eio(line)
@@ -78,13 +78,35 @@ def _parse_eio(text: str) -> dict[str, list[dict[str, Any]]]:
     return {"zones": zones, "systems": systems, "components": components}
 
 
-def parse_sizing_inventory(run_dir: Path) -> dict[str, Any]:
+def _simulation_failed(run_dir: Path, sim_returncode: int | None) -> bool:
+    if sim_returncode is not None:
+        return sim_returncode != 0
+    end = run_dir / "eplusout.end"
+    if end.is_file():
+        text = end.read_text(encoding="utf-8", errors="replace")
+        if "Completed Successfully" in text:
+            return False
+    err = run_dir / "eplusout.err"
+    if err.is_file():
+        text = err.read_text(encoding="utf-8", errors="replace")
+        if "** Fatal  **" in text or "Program terminated" in text:
+            return True
+    return not (run_dir / "eplusout.eio").is_file()
+
+
+def parse_sizing_inventory(run_dir: Path, *, sim_returncode: int | None = None) -> dict[str, Any]:
     run_dir = Path(run_dir)
     eio = run_dir / "eplusout.eio"
     inv: dict[str, Any] = {"status": "MISSING", "zones": [], "systems": [], "components": [], "tables": {}}
-    if eio.is_file():
-        inv.update(_parse_eio(eio.read_text(encoding="utf-8", errors="replace")))
-        inv["status"] = "PARSED"
+    if _simulation_failed(run_dir, sim_returncode):
+        inv["status"] = "FAILED"
+        return inv
+    if not eio.is_file():
+        return inv
+    parsed = _parse_eio(eio.read_text(encoding="utf-8", errors="replace"))
+    inv.update(parsed)
+    has_sizing = bool(parsed["zones"] or parsed["systems"] or parsed["components"])
+    inv["status"] = "PARSED" if has_sizing else "FAILED"
     tbl = run_dir / "eplustbl.csv"
     if tbl.is_file():
         inv["tables"]["raw_lines"] = sum(1 for _ in tbl.open(encoding="utf-8", errors="replace"))

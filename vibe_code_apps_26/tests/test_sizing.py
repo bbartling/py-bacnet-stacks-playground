@@ -12,7 +12,19 @@ from vibe26.sizing import (
     intersect_curves,
     operating_point_from_curves,
     operating_point_residual,
+    parse_sizing_inventory,
 )
+
+
+def test_parse_sizing_inventory_failed_on_bad_returncode(tmp_path):
+    eio = tmp_path / "eplusout.eio"
+    eio.write_text(
+        "Zone Sizing Information, SPACE1-1, Sensible Cooling, 1000, 1000, 0.42, 0.42\n",
+        encoding="utf-8",
+    )
+    inv = parse_sizing_inventory(tmp_path, sim_returncode=1)
+    assert inv["status"] == "FAILED"
+    assert inv["zones"] == []
 
 
 def test_parse_eio_minimal():

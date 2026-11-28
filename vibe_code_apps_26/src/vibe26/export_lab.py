@@ -11,6 +11,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from .epw_validate import validate_epw_file
 from .openfdd_roles import ROLE_UNITS_SI
 from .rdf_model import PACKAGE_ROOT, RdfModel, load_rdf
 from .sizing import (
@@ -55,6 +56,7 @@ def resolve_epw_path(explicit: Path | str | None = None) -> Path:
         raise FileNotFoundError(f"VIBE26_EPW not found: {p}")
     if not DEFAULT_EPW.is_file():
         raise FileNotFoundError(f"Bundled EPW missing: {DEFAULT_EPW}")
+    validate_epw_file(DEFAULT_EPW)
     return DEFAULT_EPW.resolve()
 
 
@@ -163,7 +165,14 @@ def extract_timeseries(run_dir: Path | None, model: RdfModel, *, hours: int = 16
                 col = _column_for_point(df, pt)
                 if not col:
                     continue
-                values = [float(x) for x in df[col].tolist()[:hours]]
+                values: list[float] = []
+                for x in df[col].tolist()[:hours]:
+                    try:
+                        values.append(float(x))
+                    except (TypeError, ValueError):
+                        continue
+                if not values:
+                    continue
                 series_list.append(
                     {
                         "rdf_point_uri": uri,

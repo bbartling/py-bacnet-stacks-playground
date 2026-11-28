@@ -29,7 +29,7 @@ def run_lab(
     if run_sim and energyplus_available():
         proc = run_energyplus(idf, epw, run_dir)
         sim_meta = {"ran": True, "returncode": proc.returncode, "epw": str(epw)}
-        inv = parse_sizing_inventory(run_dir)
+        inv = parse_sizing_inventory(run_dir, sim_returncode=proc.returncode)
         write_inventory_json(inv, out_dir / "sizing_inventory.json")
     elif run_sim:
         sim_meta = {"ran": False, "returncode": None, "reason": "ENERGYPLUS_EXE not found — fixture export only"}
