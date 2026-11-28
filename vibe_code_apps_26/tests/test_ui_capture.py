@@ -95,6 +95,15 @@ def test_hub_and_domain_sims_live(live_server: str) -> None:
         for path, api in (("/airside", "/api/airside/state"), ("/waterside", "/api/waterside/state")):
             page.goto(base + path)
             page.wait_for_function("() => window.VIBE26_READY === true", timeout=25_000)
+            page.wait_for_timeout(400)
+            particles = page.evaluate(
+                """() => {
+                  const svg = document.getElementById('schem-svg');
+                  return window.VibeSchematic.verifyParticlesOnPipes(svg);
+                }"""
+            )
+            assert particles.get("count", 0) >= 8, particles
+            assert particles.get("ok"), f"particles off pipes: {particles.get('failures')}"
             with urllib.request.urlopen(base + api, timeout=5) as r:
                 state = json.loads(r.read().decode())
             _badge_sanity(state)

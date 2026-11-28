@@ -53,7 +53,7 @@
     recordTrend(state, p);
     window.VibeSchematic.renderTopology($("schem-svg"), state.topology, p);
     if (particles) particles.refresh();
-    else particles = window.VibeSchematic.startParticles($("schem-canvas"), $("schem-svg"), () => state);
+    else particles = window.VibeSchematic.startParticles($("schem-svg"), () => state);
     window.VibeCurves.drawCurve($("chart-curve"), state, "fan");
     drawTrendPanel(state);
     C.renderTbSteps($("test-steps"), TB_SEQ, state.functional_tests, null);

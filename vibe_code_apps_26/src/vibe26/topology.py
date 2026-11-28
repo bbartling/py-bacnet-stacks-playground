@@ -159,7 +159,7 @@ def build_airside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
         "design": {"fan_m3s": design},
         "nodes": nodes,
         "edges": edges,
-        "viewBox": "0 98 1280 292",
+        "viewBox": "0 96 1280 286",
         "vav_zones": zones,
     }
 
@@ -242,6 +242,6 @@ def build_waterside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
         "design": {"pump_m3s": design},
         "nodes": nodes,
         "edges": edges,
-        "viewBox": "0 168 1280 212",
+        "viewBox": "0 166 1280 208",
         "vav_zones": zones,
     }

@@ -26,12 +26,13 @@
   </header>
   <div class="lab-upper">
     <section class="card schem-card">
-      <h3>Airside schematic <span id="claim-tag" class="mono curve-src"></span></h3>
+      <div class="schem-toolbar">
+        <h3>Airside schematic <span id="claim-tag" class="mono curve-src"></span></h3>
+        <label class="drag-label schem-ctl">Supply fan VFD <input id="ctl-fan" type="range" min="15" max="100" value="72" /></label>
+      </div>
       <div class="schem-wrap schem-wide">
         <svg id="schem-svg" class="pid schem" aria-label="Airside schematic"></svg>
-        <canvas id="schem-canvas" class="schem-overlay"></canvas>
       </div>
-      <label class="drag-label">Supply fan VFD <input id="ctl-fan" type="range" min="15" max="100" value="72" /></label>
     </section>
     <section class="card curve-panel">
       <h3>Fan curve + system <span id="curve-src" class="mono curve-src"></span></h3>

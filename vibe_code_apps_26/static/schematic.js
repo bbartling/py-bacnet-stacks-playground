@@ -3,6 +3,7 @@
   "use strict";
 
   const C = window.VibeSimCommon;
+  const STROKE_CLIP = 14;
 
   function equipmentGraphic(kind, n, pts) {
     const fireOn = Number(pts?.boiler_operating_status || 0) > 0.5;
@@ -96,16 +97,41 @@
   function renderTopology(svg, topo, pts) {
     if (!svg || !topo) return;
     svg.setAttribute("viewBox", topo.viewBox || "0 0 1280 480");
-    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    svg.setAttribute("preserveAspectRatio", "xMinYMid meet");
     svg.innerHTML = "";
     const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
     defs.innerHTML =
-      '<filter id="glow-good"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="glow-soft"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+      '<filter id="glow-good"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="glow-soft"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="particle-glow"><feGaussianBlur stdDeviation="1.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
     svg.appendChild(defs);
+
+    const SCALE = Number(topo.layoutScale || 1);
+    const content = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    content.setAttribute("class", "schem-content");
+    if (SCALE !== 1) {
+      const vbParts = (topo.viewBox || "0 0 1280 480").split(/\s+/).map(Number);
+      const cx = vbParts[0] + vbParts[2] / 2;
+      const cy = vbParts[1] + vbParts[3] / 2;
+      content.setAttribute("transform", `translate(${cx} ${cy}) scale(${SCALE}) translate(${-cx} ${-cy})`);
+    }
+    svg.appendChild(content);
 
     const edgeG = document.createElementNS("http://www.w3.org/2000/svg", "g");
     edgeG.setAttribute("class", "schem-edges");
     (topo.edges || []).forEach((e) => {
+      const clipId = `clip-${e.id}`;
+      const clip = document.createElementNS("http://www.w3.org/2000/svg", "clipPath");
+      clip.setAttribute("id", clipId);
+      clip.setAttribute("clipPathUnits", "userSpaceOnUse");
+      const clipPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      clipPath.setAttribute("d", e.path);
+      clipPath.setAttribute("fill", "none");
+      clipPath.setAttribute("stroke", "#000");
+      clipPath.setAttribute("stroke-width", String(STROKE_CLIP));
+      clipPath.setAttribute("stroke-linecap", "round");
+      clipPath.setAttribute("stroke-linejoin", "round");
+      clip.appendChild(clipPath);
+      defs.appendChild(clip);
+
       const hit = document.createElementNS("http://www.w3.org/2000/svg", "path");
       hit.setAttribute("d", e.path);
       hit.setAttribute("class", "pipe-hit " + (e.medium || "supply"));
@@ -113,6 +139,7 @@
       hit.dataset.flowRole = e.flow_role || "";
       hit.dataset.tempRole = e.temp_role || "";
       hit.dataset.medium = e.medium || "supply";
+      hit.dataset.clipId = clipId;
       edgeG.appendChild(hit);
       const outer = document.createElementNS("http://www.w3.org/2000/svg", "path");
       outer.setAttribute("d", e.path);
@@ -123,7 +150,12 @@
       inner.setAttribute("class", "pipe-inner " + (e.medium || "supply"));
       edgeG.appendChild(inner);
     });
-    svg.appendChild(edgeG);
+    content.appendChild(edgeG);
+
+    const partRoot = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    partRoot.setAttribute("class", "schem-particles");
+    partRoot.setAttribute("pointer-events", "none");
+    content.appendChild(partRoot);
 
     const design = topo.design || {};
     const nodeG = document.createElementNS("http://www.w3.org/2000/svg", "g");
@@ -140,7 +172,7 @@
       g.innerHTML = `${graphic}<text class="lbl" y="${lblY}" text-anchor="middle">${n.label}</text>${badges}`;
       nodeG.appendChild(g);
     });
-    svg.appendChild(nodeG);
+    content.appendChild(nodeG);
   }
 
   function pathNormFlow(path, pts, st, designFan, designPump) {
@@ -157,106 +189,91 @@
     return Math.min(1.2, Math.max(0.06, Number(flow) / cap));
   }
 
-  function startParticles(canvas, svg, stateProvider) {
-    const ctx = canvas.getContext("2d");
+  function distToPath(path, x, y) {
+    const len = path.getTotalLength();
+    let best = Infinity;
+    for (let d = 0; d <= len; d += Math.max(4, len / 40)) {
+      const p = path.getPointAtLength(d);
+      const dx = p.x - x;
+      const dy = p.y - y;
+      best = Math.min(best, Math.hypot(dx, dy));
+    }
+    return best;
+  }
+
+  function verifyParticlesOnPipes(svg, maxDist = STROKE_CLIP / 2 + 2) {
+    const hits = Array.from(svg.querySelectorAll(".pipe-hit"));
+    const circles = Array.from(svg.querySelectorAll("circle.flow-particle"));
+    const failures = [];
+    circles.forEach((c) => {
+      const x = Number(c.getAttribute("cx"));
+      const y = Number(c.getAttribute("cy"));
+      const edgeId = c.closest(".particle-lane")?.dataset?.edgeId;
+      const path = edgeId ? hits.find((h) => h.dataset.edgeId === edgeId) : null;
+      if (!path) {
+        failures.push({ edgeId, x, y, reason: "no-path" });
+        return;
+      }
+      const d = distToPath(path, x, y);
+      if (d > maxDist) failures.push({ edgeId, x, y, dist: d });
+    });
+    return { ok: failures.length === 0, count: circles.length, maxDist, failures: failures.slice(0, 8) };
+  }
+
+  function startParticles(svg, stateProvider) {
     const particles = [];
     let raf = 0;
     let last = performance.now();
-    let clipPaths = [];
 
-    function fitCanvas() {
-      const rect = svg.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = Math.floor(rect.width * dpr);
-      canvas.height = Math.floor(rect.height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-
-    function mapPt(pt, vb, sx, sy) {
-      return { x: (pt.x - vb.x) * sx, y: (pt.y - vb.y) * sy };
-    }
-
-    function buildClip(vb, sx, sy) {
-      clipPaths = [];
-      svg.querySelectorAll(".pipe-hit").forEach((path) => {
-        const len = path.getTotalLength();
-        const corridor = [];
-        for (let d = 0; d <= len; d += 3) {
-          corridor.push(mapPt(path.getPointAtLength(d), vb, sx, sy));
-        }
-        if (corridor.length > 1) clipPaths.push(corridor);
-      });
-    }
-
-    function insideCorridor(x, y) {
-      for (const corridor of clipPaths) {
-        for (const p of corridor) {
-          if ((p.x - x) ** 2 + (p.y - y) ** 2 < 100) return true;
-        }
-      }
-      return clipPaths.length === 0;
-    }
-
-    function spawnAlongPath(path, color, speed, count) {
-      for (let i = 0; i < count; i++) {
-        particles.push({
-          path,
-          t: i / count,
-          color,
-          speed: speed * (0.85 + (i % 5) * 0.04),
-          r: 1.6 + (i % 3) * 0.6,
-        });
-      }
+    function clearLanes() {
+      particles.length = 0;
+      const root = svg.querySelector(".schem-particles");
+      if (root) root.innerHTML = "";
     }
 
     function resync() {
-      particles.length = 0;
+      clearLanes();
       const st = stateProvider() || {};
       const pts = st.points || {};
-      const reduced = C.prefersReducedMotion();
-      if (reduced) return;
+      if (C.prefersReducedMotion()) return;
       const designFan = st.topology?.design?.fan_m3s || 7.2;
       const designPump = st.topology?.design?.pump_m3s || 0.012;
-      const rect = svg.getBoundingClientRect();
-      const vb = svg.viewBox.baseVal;
-      const sx = rect.width / vb.width;
-      const sy = rect.height / vb.height;
-      buildClip(vb, sx, sy);
+      const root = svg.querySelector(".schem-particles");
+      if (!root) return;
+
       svg.querySelectorAll(".pipe-hit").forEach((path) => {
         const norm = pathNormFlow(path, pts, st, designFan, designPump);
         const tempRole = path.dataset.tempRole;
         const temp = tempRole ? C.pointValue(pts, { role: tempRole }) : 20;
         const color = C.tempColorC(temp || 20);
-        const n = Math.floor(6 + norm * 16);
-        spawnAlongPath(path, color, 0.00035 + norm * 0.0016, n);
-      });
-    }
+        const n = Math.floor(6 + norm * 18);
+        const clipId = path.dataset.clipId;
+        const lane = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        lane.setAttribute("class", "particle-lane");
+        lane.dataset.edgeId = path.dataset.edgeId || "";
+        if (clipId) lane.setAttribute("clip-path", `url(#${clipId})`);
 
-    function drawParticle(pt, p, vb, sx, sy) {
-      const x = (pt.x - vb.x) * sx;
-      const y = (pt.y - vb.y) * sy;
-      if (!insideCorridor(x, y)) return;
-      ctx.save();
-      ctx.shadowBlur = 4;
-      ctx.shadowColor = p.color;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(x, y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = "#f8fafc";
-      ctx.globalAlpha = 0.55;
-      ctx.beginPath();
-      ctx.arc(x, y, Math.max(0.8, p.r * 0.45), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.restore();
+        for (let i = 0; i < n; i++) {
+          const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+          circle.setAttribute("class", "flow-particle");
+          circle.setAttribute("r", String(1.6 + (i % 3) * 0.7));
+          circle.setAttribute("fill", color);
+          circle.setAttribute("filter", "url(#particle-glow)");
+          lane.appendChild(circle);
+          particles.push({
+            el: circle,
+            path,
+            t: i / n,
+            speed: (0.00032 + norm * 0.0015) * (0.9 + (i % 4) * 0.05),
+          });
+        }
+        root.appendChild(lane);
+      });
     }
 
     function frame(now) {
       const dt = Math.min(32, now - last);
       last = now;
-      fitCanvas();
       const st = stateProvider() || {};
       const pts = st.points || {};
       const cmd =
@@ -267,12 +284,6 @@
           : (C.pointValue(pts, { role: "supply_fan_command" }) || 0.5) <= 1.05
             ? Number(C.pointValue(pts, { role: "supply_fan_command" }) || 0.5)
             : Number(C.pointValue(pts, { role: "supply_fan_command" }) || 50) / 100;
-      const rect = svg.getBoundingClientRect();
-      const vb = svg.viewBox.baseVal;
-      const sx = rect.width / vb.width;
-      const sy = rect.height / vb.height;
-      if (!clipPaths.length) buildClip(vb, sx, sy);
-      ctx.clearRect(0, 0, rect.width, rect.height);
       const reduced = C.prefersReducedMotion();
       svg.querySelectorAll(".rotor").forEach((rot) => {
         rot.setAttribute("transform", reduced ? "rotate(0)" : `rotate(${(now * 0.15 * cmd) % 360})`);
@@ -281,18 +292,16 @@
         particles.forEach((p) => {
           p.t += p.speed * dt;
           if (p.t > 1) p.t -= 1;
-          const pt = p.path.getPointAtLength(p.t * p.path.getTotalLength());
-          drawParticle(pt, p, vb, sx, sy);
+          const len = p.path.getTotalLength();
+          const pt = p.path.getPointAtLength(p.t * len);
+          p.el.setAttribute("cx", String(pt.x));
+          p.el.setAttribute("cy", String(pt.y));
         });
       }
       raf = requestAnimationFrame(frame);
     }
 
     resync();
-    window.addEventListener("resize", () => {
-      clipPaths = [];
-      resync();
-    });
     raf = requestAnimationFrame(frame);
     return {
       refresh() {
@@ -304,5 +313,5 @@
     };
   }
 
-  window.VibeSchematic = { renderTopology, startParticles };
+  window.VibeSchematic = { renderTopology, startParticles, verifyParticlesOnPipes, STROKE_CLIP };
 })();

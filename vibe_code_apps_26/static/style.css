@@ -96,9 +96,11 @@ button:hover, button.active { border-color: var(--accent); color: var(--accent);
 .domain-grid { display: grid; grid-template-columns: 1.4fr 0.9fr; gap: 10px; padding: 12px; }
 .domain-grid .test-card { grid-column: 1 / -1; }
 @media (max-width: 1100px) { .domain-grid { grid-template-columns: 1fr; } }
-.schem-wrap { position: relative; width: 100%; max-width: none; }
-.schem, .schem-overlay { width: 100%; display: block; }
-.schem-overlay { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
+.schem-wrap { position: relative; width: 100%; max-width: none; overflow: hidden; }
+.schem { width: 100%; height: 100%; display: block; }
+.schem-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 6px; }
+.schem-toolbar h3 { margin: 0; flex: 1 1 220px; }
+.schem-ctl { margin: 0; flex: 1 1 200px; max-width: 320px; }
 .schem-node .rotor { stroke: var(--amber); transform-origin: center; }
 .schem-node .rotor-shell { fill: #0f172a; stroke: var(--teal); stroke-width: 1.5; }
 .schem-node .eq-box { fill: #0f172a; stroke: var(--line); stroke-width: 1.2; }
@@ -115,19 +117,23 @@ button:hover, button.active { border-color: var(--accent); color: var(--accent);
 .lab-upper { display: grid; grid-template-columns: 1.55fr 0.95fr; gap: 12px; padding: 12px 12px 0; align-items: stretch; }
 .lab-lower { display: grid; grid-template-columns: 1.2fr 0.8fr 1fr; gap: 12px; padding: 12px; }
 @media (max-width: 1100px) { .lab-upper, .lab-lower { grid-template-columns: 1fr; } }
-.schem-card { display: flex; flex-direction: column; min-height: 480px; }
+.schem-card { display: flex; flex-direction: column; min-height: 500px; height: 100%; }
+.lab-upper .schem-card { min-height: clamp(520px, 52vh, 620px); }
 .schem-wide {
   max-width: none;
   flex: 1 1 auto;
-  min-height: clamp(420px, 46vh, 540px);
-  display: block;
+  min-height: 0;
+  display: flex;
 }
 .schem-wide .schem {
-  height: 100%;
-  min-height: inherit;
+  flex: 1;
+  width: 100%;
+  min-height: clamp(400px, 38vh, 520px);
+  max-height: min(56vh, 580px);
+  aspect-ratio: 4.45;
   background: linear-gradient(180deg, #0a0f16, #0d1420);
 }
-.schem-wide .schem-overlay { height: 100%; }
+.schem .flow-particle { pointer-events: none; }
 .curve-lg { width: 100%; min-height: 420px; display: block; }
 .curve-panel { min-height: 460px; }
 .trend-panel canvas.trend.wide { width: 100%; height: 200px; min-height: 200px; }
