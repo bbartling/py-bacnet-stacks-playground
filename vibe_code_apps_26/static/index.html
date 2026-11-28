@@ -50,7 +50,7 @@
       <div class="card tree"><h3>RDF equipment tree</h3><div id="tree-root"></div></div>
       <div class="card">
         <h3>Interactive P&amp;ID — AHU + VAV grid</h3>
-        <svg id="pid-svg" class="pid" viewBox="0 0 920 460" aria-label="AHU PID">
+        <svg id="pid-svg" class="pid" viewBox="0 0 920 540" aria-label="AHU PID">
           <defs>
             <filter id="glow-good"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
           </defs>
@@ -103,13 +103,35 @@
           <path class="flow-line ret" data-flow="ret" d="M755 205 H790 205 790 120 845 120" />
           <text x="820" y="110" class="lbl">EA</text>
           <g id="vav-trunk" transform="translate(700,300)">
-            <text x="0" y="0" class="lbl">VAV branch flows</text>
+            <text x="0" y="0" class="lbl">VAV branches (36 terminals · 5 zone surrogates)</text>
+          </g>
+          <g id="hw-loop" class="hotspot" data-id="HW">
+            <rect class="eq-box" x="40" y="400" width="88" height="52" rx="4" />
+            <text x="84" y="422" text-anchor="middle" class="lbl">HW BOILER</text>
+            <text id="pid-BOILER" x="84" y="438" text-anchor="middle" class="live-val">—</text>
+            <path class="pipe hw" d="M128 426 H168" />
+            <path class="flow-line hw" data-flow="hw" d="M128 426 H168" />
+            <circle class="pump-disc" cx="210" cy="426" r="26" />
+            <text x="210" y="422" text-anchor="middle" class="lbl">HW PUMP</text>
+            <text id="pid-PUMP" x="210" y="438" text-anchor="middle" class="live-val">—</text>
+            <path class="pipe hw" d="M236 426 H380 426 380 318" />
+            <path class="flow-line hw" data-flow="hw" d="M236 426 H380 426 380 318" />
+            <text x="300" y="468" class="lbl">Hydronic reheat to VAV coils</text>
           </g>
         </svg>
         <div class="vav-grid" id="vav-grid"></div>
-        <div class="chart-grid" style="margin-top:8px">
-          <div><h3 style="font-size:12px;color:#7d93ad">Fan curve + live OP</h3><canvas id="chart-fan" class="trend" width="420" height="120"></canvas></div>
-          <div><h3 style="font-size:12px;color:#7d93ad">4-lane trends</h3><canvas id="chart-trends" class="trend" width="420" height="120"></canvas></div>
+        <div class="chart-grid curves-2" style="margin-top:8px">
+          <div>
+            <h3 style="font-size:12px;color:#7d93ad">Fan — head vs flow <span id="fan-curve-src" class="mono" style="font-size:10px"></span></h3>
+            <canvas id="chart-fan" class="trend" width="420" height="130"></canvas>
+          </div>
+          <div>
+            <h3 style="font-size:12px;color:#7d93ad">HW pump — head vs flow <span id="pump-curve-src" class="mono" style="font-size:10px"></span></h3>
+            <canvas id="chart-pump" class="trend" width="420" height="130"></canvas>
+          </div>
+        </div>
+        <div class="chart-grid" style="margin-top:6px">
+          <div><h3 style="font-size:12px;color:#7d93ad">4-lane trends (SI)</h3><canvas id="chart-trends" class="trend" width="860" height="110"></canvas></div>
         </div>
       </div>
       <div class="card">
@@ -132,7 +154,14 @@
   <section class="tab-pane" id="pane-faults"><div class="card"><h3>Fault Lab</h3><div id="fault-grid" class="fault-grid"></div></div></section>
   <section class="tab-pane" id="pane-commissioning"><div class="card"><h3>14-check commissioning</h3><div id="commissioning-list"></div></div></section>
   <section class="tab-pane" id="pane-missions"><div class="card"><h3>Missions</h3><button type="button" id="btn-run-missions">Score missions</button><div id="mission-list"></div></div></section>
-  <section class="tab-pane" id="pane-hooks"><div class="card"><h3>Hook validation</h3><button type="button" id="btn-run-hooks">Run hook harness</button><pre class="console" id="hook-console">Ready.</pre></div></section>
+  <section class="tab-pane" id="pane-hooks"><div class="card"><h3>Hook validation + functional tests</h3>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+      <button type="button" id="btn-run-hooks">Run point hooks</button>
+      <button type="button" id="btn-run-recirc">Run ahu.recirc</button>
+      <button type="button" id="btn-run-max-cool">Run vav.max_cool</button>
+      <button type="button" id="btn-run-functional">Run full sequence</button>
+    </div>
+    <pre class="console" id="hook-console">Ready — SI units · no supply airflow station.</pre></div></section>
   <section class="tab-pane" id="pane-principles"><div class="card"><h3>Principles</h3><ul style="font-size:13px;line-height:1.6"><li>Economizer + permissives</li><li>Static pressure reset</li><li>VAV tracking</li><li>Reheat last resort</li></ul></div></section>
   <section class="tab-pane" id="pane-performance"><div class="card"><h3>Performance</h3><pre id="perf-json" class="console"></pre></div></section>
 

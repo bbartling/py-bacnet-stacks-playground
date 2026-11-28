@@ -87,6 +87,9 @@
     $("pid-FAN").textContent = fanPct.toFixed(0) + "%";
     $("pid-DAT").textContent = "DAT " + fmtTemp(pts.discharge_air_temperature);
     $("pid-SAP").textContent = "SAP " + fmtPress(pts.discharge_air_static_pressure_sensed ?? pts.discharge_air_static_pressure);
+    const pumpPct = ((pts.chilled_water_pump_command ?? pts.pump_command ?? 0) * 100).toFixed(0);
+    if ($("pid-PUMP")) $("pid-PUMP").textContent = pumpPct + "% · " + (pts.hw_loop_flow_m3s || 0).toFixed(4) + " m³/s";
+    if ($("pid-BOILER")) $("pid-BOILER").textContent = (pts.boiler_operating_status ? "ON" : "OFF") + " · " + fmtTemp(pts.supply_hot_water_temperature);
     $("timeline-bar").textContent = Object.entries(state.permissives || {})
       .map(([k, v]) => `${k}: ${v ? "GO" : "HOLD"}`)
       .join(" · ");
@@ -159,25 +162,46 @@
     });
   }
 
-  function drawFanCurve() {
-    const canvas = $("chart-fan");
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    const fan = (state.fan_curve || {});
-    const pts = fan.flow_vs_pressure || [];
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-    if (!pts.length) return;
-    const xs = pts.map((p) => p.flow_m3s);
-    const ys = pts.map((p) => p.pressure_pa);
+  function curveScale(ctx, w, h, xs, ys, pad) {
     const xmin = Math.min(...xs);
     const xmax = Math.max(...xs);
     const ymin = Math.min(...ys);
     const ymax = Math.max(...ys);
-    const pad = 20;
     const sx = (x) => pad + ((x - xmin) / (xmax - xmin || 1)) * (w - 2 * pad);
     const sy = (y) => h - pad - ((y - ymin) / (ymax - ymin || 1)) * (h - 2 * pad);
+    return { sx, sy };
+  }
+
+  function drawFanCurve() {
+    const canvas = $("chart-fan");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const fan = state.fan_curve || {};
+    const pts = fan.flow_vs_pressure || [];
+    const sys = fan.system_curve || [];
+    const w = canvas.width;
+    const h = canvas.height;
+    const pad = 22;
+    ctx.clearRect(0, 0, w, h);
+    const src = $("fan-curve-src");
+    if (src) src.textContent = fan.provenance || fan.source || "";
+    if (!pts.length) return;
+    const allX = pts.map((p) => p.flow_m3s).concat(sys.map((p) => p.flow_m3s));
+    const allY = pts.map((p) => p.pressure_pa).concat(sys.map((p) => p.pressure_pa));
+    const { sx, sy } = curveScale(ctx, w, h, allX, allY, pad);
+    if (sys.length) {
+      ctx.strokeStyle = "#64748b";
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      sys.forEach((p, i) => {
+        const x = sx(p.flow_m3s);
+        const y = sy(p.pressure_pa);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.strokeStyle = "#38bdf8";
     ctx.beginPath();
     pts.forEach((p, i) => {
@@ -187,12 +211,63 @@
       else ctx.lineTo(x, y);
     });
     ctx.stroke();
-    const flow = state.points.discharge_air_volume_flow_rate || 0;
-    const press = state.points.discharge_air_static_pressure || 0;
+    const fop = state.fan_operating_point || {};
+    const flow = fop.flow_m3s ?? state.points.discharge_air_volume_flow_rate ?? 0;
+    const press = fop.pressure_pa ?? state.points.discharge_air_static_pressure ?? 0;
     ctx.fillStyle = "#fbbf24";
     ctx.beginPath();
     ctx.arc(sx(flow), sy(press), 5, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  function drawPumpCurve() {
+    const canvas = $("chart-pump");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const pump = state.pump_curve || {};
+    const pts = pump.flow_vs_head || [];
+    const sys = pump.system_curve || [];
+    const w = canvas.width;
+    const h = canvas.height;
+    const pad = 22;
+    ctx.clearRect(0, 0, w, h);
+    const src = $("pump-curve-src");
+    if (src) src.textContent = pump.provenance || "EnergyPlus default (autosized placeholder)";
+    if (!pts.length) return;
+    const allX = pts.map((p) => p.flow_m3s).concat(sys.map((p) => p.flow_m3s));
+    const allY = pts.map((p) => p.head_pa).concat(sys.map((p) => p.head_pa));
+    const { sx, sy } = curveScale(ctx, w, h, allX, allY, pad);
+    if (sys.length) {
+      ctx.strokeStyle = "#64748b";
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      sys.forEach((p, i) => {
+        const x = sx(p.flow_m3s);
+        const y = sy(p.head_pa);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.strokeStyle = "#f472b6";
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const x = sx(p.flow_m3s);
+      const y = sy(p.head_pa);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    const pop = state.pump_operating_point || {};
+    const flow = pop.flow_m3s ?? (state.points.hw_loop_flow_m3s || 0);
+    const head = pop.head_pa ?? (pump.design && pump.design.design_head_pa * (pop.pump_command || 0.5) ** 2) ?? 0;
+    if (head > 0) {
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(sx(flow), sy(head), 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   function drawTrends() {
@@ -296,6 +371,7 @@
     renderPid(pts);
     renderVavGrid(pts);
     drawFanCurve();
+    drawPumpCurve();
     drawTrends();
     renderAlarms("alarm-console");
     renderAlarms("hmi-alarms");
@@ -362,6 +438,28 @@
     $("hook-console").textContent = lines.join("\n");
   }
 
+  function formatFunctional(ev) {
+    if (!ev) return "No result.";
+    const rows = [];
+    ["recirc", "max_cool"].forEach((key) => {
+      const block = ev[key];
+      if (!block) return;
+      rows.push(`${block.passed ? "PASS" : "FAIL"} ${block.test_id}: ${block.summary}`);
+      (block.hooks || []).forEach((h) => rows.push(`  ${h.passed ? "PASS" : "FAIL"} ${h.hook_id}: ${h.detail}`));
+      if (block.skipped && block.skipped.length) rows.push(`  skipped: ${block.skipped.join(", ")}`);
+      const fop = block.fan_operating_point;
+      if (fop) rows.push(`  fan OP: ${fop.flow_m3s?.toFixed(3)} m³/s @ ${fop.pressure_pa?.toFixed(0)} Pa`);
+    });
+    if (ev.passed != null) rows.unshift(`Suite: ${ev.passed ? "PASS" : "FAIL"}`);
+    return rows.join("\n");
+  }
+
+  async function runFunctional(path) {
+    const ev = await api(path, { method: "POST" });
+    await refresh();
+    $("hook-console").textContent = formatFunctional(ev);
+  }
+
   function bindUi() {
     document.querySelectorAll(".tab").forEach((tab) => {
       tab.onclick = () => {
@@ -401,6 +499,12 @@
     };
     $("btn-run-missions").onclick = loadMissions;
     $("btn-run-hooks").onclick = runHookHarness;
+    const btnRecirc = $("btn-run-recirc");
+    const btnMax = $("btn-run-max-cool");
+    const btnFull = $("btn-run-functional");
+    if (btnRecirc) btnRecirc.onclick = () => runFunctional("/api/functional/recirc");
+    if (btnMax) btnMax.onclick = () => runFunctional("/api/functional/max-cool");
+    if (btnFull) btnFull.onclick = () => runFunctional("/api/functional/run");
 
     document.querySelectorAll(".hotspot").forEach((g) => {
       g.onclick = () => {
@@ -414,6 +518,10 @@
 
   async function boot() {
     bindUi();
+    const tab = new URLSearchParams(location.search).get("tab");
+    if (tab) {
+      document.querySelector(`.tab[data-tab="${tab}"]`)?.click();
+    }
     await control({ paused: false, speed: 1, mode: "auto" });
     await refresh();
     poll = setInterval(refresh, 1000);

@@ -15,7 +15,9 @@ vibe26 serve --port 8026
 
 Open http://127.0.0.1:8026/
 
-**Ops Lab UI:** tabbed simulator (P&amp;ID + VAV grid + 4-lane trends), Operator HMI, **Fault Lab** (14 injectable faults), **Commissioning** (14 checks), **Missions/G1–G11**, **Hook validation** (NF-style JS hooks), session log export, Auto/Step/Manual modes, pause **1×/10×/60×**.
+**Ops Lab UI:** tabbed simulator (P&amp;ID with **HW boiler/pump loop**, VAV grid, fan + **pump curves** with live operating points), Operator HMI, **Fault Lab**, **Commissioning**, **Missions**, **Hook validation** with **ahu.recirc** and **vav.max_cool** functional-test sequences (1-minute SI replay, no supply airflow station), session log export.
+
+![ACME schematic with HW loop](docs/screenshots/acme_simulator_hw_loop.png)
 
 ### Full pipeline (needs EnergyPlus 26.x)
 

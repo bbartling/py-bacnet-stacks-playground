@@ -362,7 +362,156 @@
         "system_curve": []
       }
     ],
-    "pumps": [],
+    "pumps": [
+      {
+        "rdf_equipment": "https://example.lab/vibe26/generic-office#Pump_HW",
+        "name": "ACME HW secondary pump",
+        "provenance": "EnergyPlus default (autosized placeholder)",
+        "design": {
+          "design_flow_m3s": 0.0118,
+          "design_head_pa": 128000,
+          "design_power_w": 850
+        },
+        "flow_vs_head": [
+          {
+            "flow_m3s": 0.00413,
+            "head_pa": 15679.999999999998
+          },
+          {
+            "flow_m3s": 0.0049559999999999995,
+            "head_pa": 22579.199999999997
+          },
+          {
+            "flow_m3s": 0.005782,
+            "head_pa": 30732.799999999996
+          },
+          {
+            "flow_m3s": 0.006608,
+            "head_pa": 40140.8
+          },
+          {
+            "flow_m3s": 0.007434,
+            "head_pa": 50803.200000000004
+          },
+          {
+            "flow_m3s": 0.00826,
+            "head_pa": 62719.99999999999
+          },
+          {
+            "flow_m3s": 0.009086,
+            "head_pa": 75891.2
+          },
+          {
+            "flow_m3s": 0.009912,
+            "head_pa": 90316.80000000002
+          },
+          {
+            "flow_m3s": 0.010738,
+            "head_pa": 105996.8
+          },
+          {
+            "flow_m3s": 0.011564000000000001,
+            "head_pa": 122931.20000000001
+          },
+          {
+            "flow_m3s": 0.01239,
+            "head_pa": 141120.0
+          }
+        ],
+        "flow_vs_power": [
+          {
+            "flow_m3s": 0.00413,
+            "power_w": 36.443749999999994
+          },
+          {
+            "flow_m3s": 0.0049559999999999995,
+            "power_w": 62.97479999999999
+          },
+          {
+            "flow_m3s": 0.005782,
+            "power_w": 100.00165
+          },
+          {
+            "flow_m3s": 0.006608,
+            "power_w": 149.27360000000004
+          },
+          {
+            "flow_m3s": 0.007434,
+            "power_w": 212.53995
+          },
+          {
+            "flow_m3s": 0.00826,
+            "power_w": 291.54999999999995
+          },
+          {
+            "flow_m3s": 0.009086,
+            "power_w": 388.05305000000004
+          },
+          {
+            "flow_m3s": 0.009912,
+            "power_w": 503.79840000000013
+          },
+          {
+            "flow_m3s": 0.010738,
+            "power_w": 640.5353500000001
+          },
+          {
+            "flow_m3s": 0.011564000000000001,
+            "power_w": 800.0132000000002
+          },
+          {
+            "flow_m3s": 0.01239,
+            "power_w": 983.9812500000002
+          }
+        ],
+        "system_curve": [
+          {
+            "flow_m3s": 0.00413,
+            "head_pa": 71840.0
+          },
+          {
+            "flow_m3s": 0.0049559999999999995,
+            "head_pa": 75289.59999999999
+          },
+          {
+            "flow_m3s": 0.005782,
+            "head_pa": 79366.4
+          },
+          {
+            "flow_m3s": 0.006608,
+            "head_pa": 84070.40000000001
+          },
+          {
+            "flow_m3s": 0.007434,
+            "head_pa": 89401.6
+          },
+          {
+            "flow_m3s": 0.00826,
+            "head_pa": 95360.0
+          },
+          {
+            "flow_m3s": 0.009086,
+            "head_pa": 101945.6
+          },
+          {
+            "flow_m3s": 0.009912,
+            "head_pa": 109158.4
+          },
+          {
+            "flow_m3s": 0.010738,
+            "head_pa": 116998.40000000001
+          },
+          {
+            "flow_m3s": 0.011564000000000001,
+            "head_pa": 125465.6
+          },
+          {
+            "flow_m3s": 0.01239,
+            "head_pa": 134560.0
+          }
+        ]
+      }
+    ],
     "source": "bbartling/alfalfa-energyplus-worker#16"
   },
   "timeseries": {

@@ -113,6 +113,28 @@ def fan_design_from_inventory(inv: Mapping[str, Any], fan_name: str) -> dict[str
     }
 
 
+def affinity_pump_curves(
+    design_flow_m3s: float,
+    design_head_pa: float,
+    design_power_w: float,
+    *,
+    points: int = 11,
+) -> dict[str, list[dict[str, float]]]:
+    """Synthetic HW pump curves (head vs flow) from design point."""
+    import numpy as np
+
+    ratios = np.linspace(0.35, 1.05, points)
+    flow_vs_head: list[dict[str, float]] = []
+    flow_vs_power: list[dict[str, float]] = []
+    for r in ratios:
+        flow = design_flow_m3s * r
+        head = design_head_pa * (r**2)
+        power = design_power_w * (r**3)
+        flow_vs_head.append({"flow_m3s": float(flow), "head_pa": float(head)})
+        flow_vs_power.append({"flow_m3s": float(flow), "power_w": float(power)})
+    return {"flow_vs_head": flow_vs_head, "flow_vs_power": flow_vs_power}
+
+
 def affinity_fan_curves(
     design_flow_m3s: float,
     design_pressure_pa: float,

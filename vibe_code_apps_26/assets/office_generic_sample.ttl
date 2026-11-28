@@ -28,13 +28,40 @@ ex:Floor_2 a brick:Floor ;
     rdfs:label "Level 2"@en ;
     brick:hasPart ex:Zone_F2_Perim_N, ex:Zone_F2_Perim_E, ex:Zone_F2_Core .
 
+ex:Boiler_HW a brick:Boiler ;
+    rdfs:label "ACME gas boiler — HW reheat"@en ;
+    brick:feeds ex:Pump_HW ;
+    ex:ofddRoleEquipment "boiler" .
+
+ex:Pump_HW a brick:Pump ;
+    rdfs:label "ACME HW secondary pump"@en ;
+    brick:feeds ex:AHU_Roof_1 ;
+    brick:hasPoint ex:P_PumpCmd, ex:P_PumpStat, ex:P_HW_SupplyT, ex:P_HW_ReturnT .
+
 ex:AHU_Roof_1 a brick:RoofTop_AHU ;
     rdfs:label "RTU-VAV-01"@en ;
     phIoT:siteRef ex:ACME_Site ;
     brick:feeds ex:Floor_1, ex:Floor_2 ;
     brick:hasPoint ex:P_DischAirTemp, ex:P_DischAirTempSp, ex:P_SupplyFanCmd,
         ex:P_SupplyFanStat, ex:P_SupplyFlow, ex:P_DuctStatic, ex:P_OaDamper,
-        ex:P_MixedAirTemp, ex:P_ReturnAirTemp, ex:P_Oat .
+        ex:P_MixedAirTemp, ex:P_ReturnAirTemp, ex:P_Oat, ex:P_BoilerStat .
+
+ex:P_BoilerStat a brick:Boiler_Status ;
+    ex:ofddRole "boiler_operating_status" .
+
+ex:P_PumpCmd a brick:Pump_Speed_Command ;
+    ex:ofddRole "chilled_water_pump_command" .
+
+ex:P_PumpStat a brick:Pump_Status ;
+    ex:ofddRole "pump_operating_status" .
+
+ex:P_HW_SupplyT a brick:Hot_Water_Supply_Temperature_Sensor ;
+    ref:hasUnit unit:DEG_C ;
+    ex:ofddRole "supply_hot_water_temperature" .
+
+ex:P_HW_ReturnT a brick:Hot_Water_Return_Temperature_Sensor ;
+    ref:hasUnit unit:DEG_C ;
+    ex:ofddRole "return_hot_water_temperature" .
 
 ex:Zone_F1_Perim_N a brick:HVAC_Zone ;
     rdfs:label "L1 Perimeter North"@en ;

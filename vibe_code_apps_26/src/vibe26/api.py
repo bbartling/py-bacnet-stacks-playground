@@ -13,6 +13,13 @@ from pydantic import BaseModel, Field
 
 from .export_lab import load_lab_bundle
 from .fdd_rules import run_all_rules
+from .functional_tests import (
+    PhaseEvidence,
+    evidence_to_dict,
+    run_ahu_recirc,
+    run_functional_suite,
+    run_vav_max_cool,
+)
 from .hook_runner import BUILTIN_HOOKS, evaluate_builtin_hooks
 from .missions import COMMISSIONING_CHECKS, MISSIONS, run_missions
 from .sim_engine import SimRuntime
@@ -169,6 +176,43 @@ def create_app(bundle_path: Path | None = None, *, auto_tick: bool = True) -> Fa
     def hooks_run() -> dict:
         results = evaluate_builtin_hooks(runtime.points_by_role())
         return {"results": results, "passed": all(r["passed"] for r in results)}
+
+    @app.post("/api/functional/recirc")
+    def functional_recirc() -> dict:
+        bundle = load_lab_bundle(path)
+        recirc = run_ahu_recirc(bundle)
+        runtime.functional_evidence = {"recirc": evidence_to_dict(recirc)}
+        return runtime.functional_evidence
+
+    @app.post("/api/functional/max-cool")
+    def functional_max_cool() -> dict:
+        bundle = load_lab_bundle(path)
+        prior = runtime.functional_evidence or {}
+        recirc = None
+        if prior.get("recirc"):
+            r = prior["recirc"]
+            recirc = PhaseEvidence(
+                test_id="ahu.recirc",
+                title=r.get("title", ""),
+                passed=bool(r.get("passed")),
+                summary=r.get("summary", ""),
+                fan_operating_point=r.get("fan_operating_point") or {},
+                pump_operating_point=r.get("pump_operating_point") or {},
+            )
+        max_cool = run_vav_max_cool(bundle, recirc=recirc)
+        runtime.functional_evidence = {
+            **prior,
+            "max_cool": evidence_to_dict(max_cool),
+            "passed": bool((prior.get("recirc") or {}).get("passed")) and max_cool.passed,
+        }
+        return runtime.functional_evidence
+
+    @app.post("/api/functional/run")
+    def functional_run() -> dict:
+        bundle = load_lab_bundle(path)
+        suite = run_functional_suite(bundle)
+        runtime.functional_evidence = suite
+        return suite
 
     @app.get("/")
     def index() -> FileResponse:

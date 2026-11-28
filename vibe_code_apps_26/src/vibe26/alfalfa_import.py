@@ -10,7 +10,7 @@ from typing import Any
 
 import numpy as np
 
-from .export_lab import build_lab_bundle, write_lab_bundle
+from .export_lab import _hw_pump_curve_placeholder, build_lab_bundle, write_lab_bundle
 from .openfdd_roles import ROLE_UNITS_SI
 from .rdf_model import PACKAGE_ROOT, RdfModel, load_rdf
 from .sizing import affinity_fan_curves
@@ -295,9 +295,33 @@ def build_curves_from_alfalfa(model: RdfModel, design_path: Path = DEFAULT_DESIG
                 "system_curve": affinity.get("system_curve", []),
             }
         ],
-        "pumps": [],
+        "pumps": [_pump_curve_from_design(model, design_path)],
         "source": "bbartling/alfalfa-energyplus-worker#16",
     }
+
+
+def _pump_curve_from_design(model: RdfModel, design_path: Path) -> dict[str, Any]:
+    doc = json.loads(design_path.read_text(encoding="utf-8"))
+    pumps = doc.get("pumps") or []
+    if pumps:
+        p0 = pumps[0]
+        flow = float((p0.get("design_flow_m3_s") or {}).get("value") or 0.0118)
+        head = float((p0.get("design_head_pa") or {}).get("value") or 128_000)
+        power = float((p0.get("design_power_w") or {}).get("value") or 850)
+        return _hw_pump_curve_placeholder(
+            model,
+            design_flow=flow,
+            design_head_pa=head,
+            design_power_w=power,
+            provenance="bbartling/alfalfa-energyplus-worker#16",
+        )
+    return _hw_pump_curve_placeholder(
+        model,
+        design_flow=0.0118,
+        design_head_pa=128_000,
+        design_power_w=850,
+        provenance="EnergyPlus default (autosized placeholder)",
+    )
 
 
 def build_lab_bundle_from_alfalfa(

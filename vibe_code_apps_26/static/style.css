@@ -72,6 +72,10 @@ button:hover, button.active { border-color: var(--accent); color: var(--accent);
 .pid .pipe.oa { stroke: #60a5fa; }
 .pid .pipe.sup { stroke: #38bdf8; }
 .pid .pipe.ret { stroke: #fb923c; stroke-width: 5; }
+.pid .pipe.hw { stroke: #f472b6; stroke-width: 5; }
+.pid .pump-disc { fill: #0f1520; stroke: #f472b6; stroke-width: 2; }
+.pid .flow-line.hw { stroke: #fbcfe8; }
+.chart-grid.curves-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pid .flow-line { fill: none; stroke: #e2e8f0; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 3 14; animation: dash-flow 1s linear infinite; }
 .pid .flow-line.slow { animation-duration: 2.2s; opacity: 0.35; }
 .pid .flow-line.stop { animation: none; opacity: 0.15; }

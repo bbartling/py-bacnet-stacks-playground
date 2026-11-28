@@ -46,6 +46,7 @@ class SimRuntime:
     overrides: dict[str, float] = field(default_factory=dict)
     undo_stack: list[dict[str, float]] = field(default_factory=list)
     session_log: list[dict[str, Any]] = field(default_factory=list)
+    functional_evidence: dict[str, Any] | None = None
     _bundle: dict[str, Any] = field(default_factory=dict, repr=False)
 
     def load(self) -> None:
@@ -106,6 +107,20 @@ class SimRuntime:
         out.setdefault("return_air_temperature", ra)
         out.setdefault("mixed_air_temperature", 0.35 * oa + 0.65 * ra)
         out.setdefault("occupancy_status", 1.0)
+        pump = (self._bundle.get("curves", {}).get("pumps") or [{}])[0]
+        p_cmd = 0.45
+        if self.functional_evidence:
+            mc = self.functional_evidence.get("max_cool") or {}
+            rec = self.functional_evidence.get("recirc") or {}
+            src = mc if mc.get("passed") else rec
+            pop = (src or {}).get("pump_operating_point") or {}
+            p_cmd = float(pop.get("pump_command") or p_cmd)
+        out.setdefault("pump_command", p_cmd)
+        out.setdefault("chilled_water_pump_command", p_cmd)
+        out.setdefault("boiler_operating_status", 1.0 if p_cmd > 0.1 else 0.0)
+        out.setdefault("return_hot_water_temperature", 49.0)
+        out.setdefault("supply_hot_water_temperature", 54.0)
+        out.setdefault("hw_loop_flow_m3s", float(pump.get("design", {}).get("design_flow_m3s") or 0.0118) * p_cmd)
         return self._apply_faults(out)
 
     def _apply_faults(self, pts: dict[str, float]) -> dict[str, float]:
@@ -245,6 +260,14 @@ class SimRuntime:
     def state(self) -> dict[str, Any]:
         pts = self.points_by_role()
         fan = (self._bundle.get("curves", {}).get("fans") or [{}])[0]
+        pump = (self._bundle.get("curves", {}).get("pumps") or [{}])[0]
+        fop = None
+        if self.functional_evidence:
+            mc = self.functional_evidence.get("max_cool") or {}
+            if mc.get("fan_operating_point"):
+                fop = mc["fan_operating_point"]
+            elif (self.functional_evidence.get("recirc") or {}).get("fan_operating_point"):
+                fop = self.functional_evidence["recirc"]["fan_operating_point"]
         return {
             "clock": self.clock_iso(),
             "idx": self.idx,
@@ -262,6 +285,13 @@ class SimRuntime:
             "fault_catalog": FAULT_CATALOG,
             "alarms": self.alarms,
             "fan_curve": fan,
+            "pump_curve": pump,
+            "fan_operating_point": fop,
+            "pump_operating_point": (
+                (self.functional_evidence or {}).get("max_cool", {}).get("pump_operating_point")
+                or (self.functional_evidence or {}).get("recirc", {}).get("pump_operating_point")
+            ),
+            "functional_tests": self.functional_evidence,
             "permissives": self._permissives(),
             "equipment_tree": self._bundle.get("equipment_tree"),
             "claim": self._bundle.get("claim"),

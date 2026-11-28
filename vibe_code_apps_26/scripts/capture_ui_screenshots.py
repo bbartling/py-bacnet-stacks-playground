@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture live Ops Lab tab screenshots via Playwright (headless Chromium)."""
+"""Capture live Ops Lab screenshots via Playwright (headless Chromium)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS = Path("/opt/cursor/artifacts")
 DOCS = ROOT / "docs" / "screenshots"
+
+
+def _post(url: str) -> None:
+    import urllib.request
+
+    req = urllib.request.Request(url, method="POST", headers={"Content-Type": "application/json"}, data=b"{}")
+    urllib.request.urlopen(req, timeout=30)
 
 
 def _wait_http(url: str, timeout: float = 30.0) -> None:
@@ -61,52 +68,67 @@ def main() -> int:
         _wait_http(base + "/")
         from playwright.sync_api import sync_playwright
 
-        shots: list[tuple[str, str, str | None]] = [
-            ("01-simulator", "simulator", None),
-            ("02-operator-hmi", "hmi", None),
-            ("03-fault-lab", "faults", "fan_vfd_fault"),
-            ("04-commissioning", "commissioning", None),
-            ("05-missions", "missions", None),
-            ("06-hook-validation", "hooks", None),
-            ("07-principles", "principles", None),
-            ("08-performance", "performance", None),
-        ]
-
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
-            page = browser.new_page(viewport={"width": 1440, "height": 920})
+            page = browser.new_page(viewport={"width": 1440, "height": 960})
             page.goto(base + "/")
             page.wait_for_timeout(800)
-            # Unpause sim for motion on schematic
             page.click("#btn-1x")
-            page.wait_for_timeout(1200)
+            page.wait_for_timeout(1000)
 
-            for fname, tab, fault in shots:
-                page.click(f'.tab[data-tab="{tab}"]')
-                page.wait_for_timeout(400)
-                if tab == "missions":
-                    page.click("#btn-run-missions")
-                    page.wait_for_timeout(600)
-                if tab == "hooks":
-                    page.click("#btn-run-hooks")
-                    page.wait_for_timeout(500)
-                if fault:
-                    page.click(f'.tab[data-tab="faults"]')
+            named = [
+                ("acme_simulator_hw_loop", "simulator", None),
+                ("acme_curves_fan_pump", "simulator", None),
+                ("acme_functional_recirc", "hooks", "recirc"),
+                ("acme_functional_max_cool", "hooks", "max_cool"),
+                ("acme_max_cool_fan_operating_point", "simulator", "max_cool_sim"),
+            ]
+
+            for fname, tab, action in named:
+                if action == "recirc":
+                    page.goto(base + "/?tab=hooks")
+                    page.wait_for_timeout(700)
+                    page.evaluate("""async () => {
+                      const ev = await fetch('/api/functional/recirc', {method:'POST'}).then(r => r.json());
+                      const b = ev.recirc;
+                      const lines = [`${b.passed ? 'PASS' : 'FAIL'} ${b.test_id}: ${b.summary}`];
+                      (b.hooks||[]).forEach(h => lines.push(`  ${h.passed ? 'PASS' : 'FAIL'} ${h.hook_id}: ${h.detail}`));
+                      document.getElementById('hook-console').textContent = lines.join('\\n');
+                    }""")
+                    page.wait_for_timeout(400)
+                elif action == "max_cool":
+                    page.goto(base + "/?tab=hooks")
+                    page.wait_for_timeout(700)
+                    page.evaluate("""async () => {
+                      await fetch('/api/functional/recirc', {method:'POST'});
+                      const ev = await fetch('/api/functional/max-cool', {method:'POST'}).then(r => r.json());
+                      const b = ev.max_cool;
+                      const lines = [`${b.passed ? 'PASS' : 'FAIL'} ${b.test_id}: ${b.summary}`];
+                      (b.hooks||[]).forEach(h => lines.push(`  ${h.passed ? 'PASS' : 'FAIL'} ${h.hook_id}: ${h.detail}`));
+                      if (b.skipped?.length) lines.push(`  skipped: ${b.skipped.join(', ')}`);
+                      const f = b.fan_operating_point;
+                      if (f) lines.push(`  fan OP: ${f.flow_m3s?.toFixed(3)} m³/s @ ${f.pressure_pa?.toFixed(0)} Pa`);
+                      document.getElementById('hook-console').textContent = lines.join('\\n');
+                    }""")
+                    page.wait_for_timeout(400)
+                elif action == "max_cool_sim":
+                    page.evaluate("() => fetch('/api/functional/run', {method:'POST'})")
+                    page.goto(base + "/")
+                    page.wait_for_timeout(1200)
+                else:
+                    page.locator(f'.tab[data-tab="{tab}"]').click()
+                    page.wait_for_selector(f"#pane-{tab}.active", timeout=8000)
                     page.wait_for_timeout(300)
-                    page.locator(".fault-btn", has_text="Supply fan").first.click()
-                    page.wait_for_timeout(900)
-                    page.click(f'.tab[data-tab="{tab}"]')
-                    page.wait_for_timeout(500)
                 path = DOCS / f"{fname}.png"
-                page.screenshot(path=str(path), full_page=True)
+                page.screenshot(path=str(path), full_page=tab == "hooks")
                 (ARTIFACTS / path.name).write_bytes(path.read_bytes())
                 print(f"wrote {path}")
 
-            errs = []
-            page.on("pageerror", lambda e: errs.append(str(e)))
+            page_errors: list[str] = []
+            page.on("pageerror", lambda e: page_errors.append(str(e)))
             browser.close()
-            if errs:
-                print("page errors:", *errs, sep="\n", file=sys.stderr)
+            if page_errors:
+                print("page errors:", *page_errors, sep="\n", file=sys.stderr)
     finally:
         proc.terminate()
         proc.wait(timeout=10)
