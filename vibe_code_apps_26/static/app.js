@@ -218,7 +218,32 @@
     return y.toFixed(0) + " Pa";
   }
 
-  function drawCurveAxes(ctx, w, h, pad, scale, yKey, yLabel) {
+  function curveUnitMode() {
+    const el = $("ctl-units");
+    return el ? el.value : "si";
+  }
+
+  function fanFlowAxis() {
+    const imperial = curveUnitMode() === "imperial";
+    return {
+      title: imperial ? "Flow (cfm)" : "Flow (m³/s)",
+      formatTick(m3s) {
+        return imperial ? (m3s * 2118.88).toFixed(0) : m3s.toFixed(1);
+      },
+    };
+  }
+
+  function pumpFlowAxis() {
+    const imperial = curveUnitMode() === "imperial";
+    return {
+      title: imperial ? "Flow (gpm)" : "Flow (L/s)",
+      formatTick(m3s) {
+        return imperial ? (m3s * 15850.323).toFixed(1) : (m3s * 1000).toFixed(1);
+      },
+    };
+  }
+
+  function drawCurveAxes(ctx, w, h, pad, scale, yKey, yLabel, flowAxis) {
     const { sx, sy, xmin, xmax, ymin, ymax } = scale;
     ctx.strokeStyle = "#334155";
     ctx.lineWidth = 1;
@@ -234,10 +259,10 @@
     ctx.fillStyle = "#94a3b8";
     ctx.font = "10px ui-sans-serif, system-ui";
     ctx.textAlign = "center";
-    ctx.fillText("Flow (m³/s)", x0 + (x1 - x0) / 2, y0 + 38);
+    ctx.fillText(flowAxis.title, x0 + (x1 - x0) / 2, y0 + 38);
     ctx.textAlign = "left";
     ctx.save();
-    ctx.translate(16, (y1 + y0) / 2);
+    ctx.translate(Math.max(14, pad.left * 0.42), (y1 + y0) / 2);
     ctx.rotate(-Math.PI / 2);
     ctx.textAlign = "center";
     ctx.fillText(yLabel, 0, 0);
@@ -253,7 +278,7 @@
       ctx.stroke();
       ctx.fillStyle = "#64748b";
       ctx.textAlign = "center";
-      ctx.fillText(v.toFixed(3), x, y0 + 12);
+      ctx.fillText(flowAxis.formatTick(v), x, y0 + 12);
     });
     const yt = niceTicks(ymin, ymax, 4);
     yt.ticks.forEach((v) => {
@@ -265,7 +290,7 @@
       ctx.stroke();
       ctx.fillStyle = "#64748b";
       ctx.textAlign = "right";
-      ctx.fillText(formatTickY(v, yKey), x0 - 6, y + 3);
+      ctx.fillText(formatTickY(v, yKey), x0 - 8, y + 3);
     });
     ctx.textAlign = "left";
   }
@@ -316,7 +341,7 @@
     const fanAtSpeed = affinityScaleCurve(pts, speed, "pressure_pa");
     const w = canvas.width;
     const h = canvas.height;
-    const pad = { left: 56, right: 18, top: 10, bottom: 46 };
+    const pad = { left: 62, right: 18, top: 10, bottom: 46 };
     ctx.clearRect(0, 0, w, h);
     const src = $("fan-curve-src");
     if (src) src.textContent = fan.provenance || fan.source || "EnergyPlus";
@@ -325,7 +350,7 @@
     const allX = pts.map((p) => p.flow_m3s).concat(sys.map((p) => p.flow_m3s), fanAtSpeed.map((p) => p.flow_m3s));
     const allY = pts.map((p) => p.pressure_pa).concat(sys.map((p) => p.pressure_pa), extra, fanAtSpeed.map((p) => p.pressure_pa));
     const scale = curveScale(w, h, allX, allY, pad);
-    drawCurveAxes(ctx, w, h, pad, scale, "pressure_pa", "ΔP (Pa)");
+    drawCurveAxes(ctx, w, h, pad, scale, "pressure_pa", "ΔP (Pa)", fanFlowAxis());
     vfd.forEach((fam) => {
       const sr = fam.speed_ratio || 1;
       if (sr >= 0.99 || Math.abs(sr - speed) < 0.04) return;
@@ -370,7 +395,7 @@
     const pumpAtSpeed = affinityScaleCurve(pts, speed, "head_pa");
     const w = canvas.width;
     const h = canvas.height;
-    const pad = { left: 56, right: 18, top: 10, bottom: 46 };
+    const pad = { left: 68, right: 18, top: 10, bottom: 46 };
     ctx.clearRect(0, 0, w, h);
     const src = $("pump-curve-src");
     if (src) src.textContent = pump.provenance || "EnergyPlus default (autosized placeholder)";
@@ -378,7 +403,7 @@
     const allX = pts.map((p) => p.flow_m3s).concat(sys.map((p) => p.flow_m3s), pumpAtSpeed.map((p) => p.flow_m3s));
     const allY = pts.map((p) => p.head_pa).concat(sys.map((p) => p.head_pa), pumpAtSpeed.map((p) => p.head_pa));
     const scale = curveScale(w, h, allX, allY, pad);
-    drawCurveAxes(ctx, w, h, pad, scale, "head_pa", "Head (Pa / kPa)");
+    drawCurveAxes(ctx, w, h, pad, scale, "head_pa", "Head (Pa)", pumpFlowAxis());
     strokeCurve(ctx, scale, sys, "head_pa", { color: "#64748b", width: 1.5, dash: [5, 4] });
     strokeCurve(ctx, scale, pts, "head_pa", { color: "rgba(244, 114, 182, 0.4)", width: 1.25 });
     strokeCurve(ctx, scale, pumpAtSpeed, "head_pa", { color: "#f472b6", width: 2.5 });
