@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "vibe26-rdf-eplus-lab"
 version = "0.1.0"
-description = "RDF/Turtle to EnergyPlus VAV office HVAC simulation lab with web dashboard and optional BACnet"
+description = "ACME Building RDF + EnergyPlus VAV functional test lab with web dashboard and optional BACnet"
 requires-python = ">=3.10"
 dependencies = [
     "fastapi>=0.115",

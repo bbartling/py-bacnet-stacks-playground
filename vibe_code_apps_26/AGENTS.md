@@ -6,7 +6,7 @@ Map RDF equipment/points → conceptual VAV EnergyPlus screen → export curves 
 
 ## Hard rules
 
-1. **Prototype honesty** — 5Zone geometry is a surrogate; RDF describes a generic 100k ft² office.
+1. **Prototype honesty** — EnergyPlus geometry may use zone surrogates; RDF describes the **ACME Building** (~34,000 ft², CZ6A) placeholder only.
 2. **SI in data** — imperial is display-only in the UI.
 3. **No CDN in dashboard** — CSP-safe `static/` assets only.
 4. **CI runs without EnergyPlus** — use `fixtures/lab_bundle.json`.

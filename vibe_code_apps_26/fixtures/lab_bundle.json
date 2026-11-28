@@ -6,13 +6,13 @@
     "roles_ref": "bbartling/open-fdd@release/5.0.22"
   },
   "building": {
-    "label": "Generic Two-Story Office",
-    "floor_area_m2": 9290.3,
+    "label": "ACME Building",
+    "floor_area_m2": 3158.7,
     "rdf_path": "/workspace/vibe_code_apps_26/assets/office_generic_sample.ttl"
   },
   "equipment_tree": {
-    "uri": "https://example.lab/vibe26/generic-office#Office_Generic",
-    "label": "Generic Two-Story Office",
+    "uri": "https://example.lab/vibe26/generic-office#ACME_Building",
+    "label": "ACME Building",
     "type": "Building",
     "energyplus_zone": null,
     "points": [],

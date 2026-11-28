@@ -1,8 +1,8 @@
-# Vibe 26 — RDF to EnergyPlus VAV simulation lab
+# Vibe 26 — ACME Building functional test lab
 
-Self-contained lab that maps a **Brick / Haystack-tagged RDF** office model to a **conceptual autosized VAV** EnergyPlus run (5Zone prototype surrogate), parses sizing, exports **fan curves** and **RDF-mapped timeseries**, and serves a **CSP-safe** web dashboard with FDD rule prototyping and optional **BACpypes3** points.
+Self-contained **ACME Building** simulator: a Brick / Haystack-tagged **RDF** model tied to an **EnergyPlus** VAV office run, with **fan curves**, **RDF-mapped minute timeseries**, and a **CSP-safe** web dashboard for functional testing (NF-style hooks, FDD rule prototyping, optional **BACpypes3** replay points).
 
-Generic names only — no real sites or hostnames.
+The **ACME Building** is the public placeholder name only (~34,000 ft², two-story, ASHRAE CZ6A): one rooftop DX + gas RTU-VAV with ERV/economizer/VFD, hydronic reheat, and ~36 VAV terminals. EnergyPlus replay targets Alfalfa `office_2story_cz6a` when available; no real organization, address, or site identity appears in the repo.
 
 ## Quick start (local)
 
@@ -66,7 +66,7 @@ Point **roles**, RDF `ex:ofddRole` tags, lab replay keys, and NF-style hook read
 
 | Piece | Path |
 | --- | --- |
-| Sample RDF (2-story ~100k ft² office) | `assets/office_generic_sample.ttl` |
+| Sample RDF (ACME Building, ~34k ft² CZ6A) | `assets/office_generic_sample.ttl` |
 | Prototype IDF base | `assets/prototype_office_vav.idf` |
 | CI fixture bundle (no E+) | `fixtures/lab_bundle.json` |
 | Dashboard | `static/` |

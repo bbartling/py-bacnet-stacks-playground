@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     fix_p.add_argument(
         "--from-alfalfa-run",
         default="",
-        help="EnergyPlus run dir with eplusout.csv (alfalfa generic office PR #16)",
+        help="EnergyPlus run dir (Alfalfa ACME / office_2story_cz6a preset, PR #16)",
     )
     fix_p.add_argument("--rdf", default="", help="RDF turtle override")
     fix_p.add_argument("--fixture-minutes", type=int, default=1440, help="Replay length (default 1 day @ 1 min)")

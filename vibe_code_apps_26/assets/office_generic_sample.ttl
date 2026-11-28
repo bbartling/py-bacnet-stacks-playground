@@ -7,16 +7,18 @@
 @prefix phIoT: <https://project-haystack.org/def/phIoT/4.0.0#> .
 @prefix phScience: <https://project-haystack.org/def/phScience/4.0.0#> .
 
-ex:Office_Generic a brick:Building ;
-    rdfs:label "Generic Two-Story Office"@en ;
-    brick:hasLocation ex:Campus_Anon ;
-    ex:floorArea "92903"^^unit:SQFT ;
-    ex:grossAreaM2 "9290.3"^^unit:M2 ;
+ex:ACME_Building a brick:Building ;
+    rdfs:label "ACME Building"@en ;
+    brick:hasLocation ex:ACME_Site ;
+    ex:floorArea "34000"^^unit:SQFT ;
+    ex:grossAreaM2 "3158.7"^^unit:M2 ;
+    ex:climateZone "ASHRAE CZ6A" ;
+    ex:vavTerminalCount "36" ;
     ex:openfddRelease "5.0.22" ;
     brick:hasPart ex:Floor_1, ex:Floor_2 .
 
-ex:Campus_Anon a brick:Site ;
-    rdfs:label "Anonymous Lab Campus"@en .
+ex:ACME_Site a brick:Site ;
+    rdfs:label "ACME Site"@en .
 
 ex:Floor_1 a brick:Floor ;
     rdfs:label "Level 1"@en ;
@@ -28,7 +30,7 @@ ex:Floor_2 a brick:Floor ;
 
 ex:AHU_Roof_1 a brick:RoofTop_AHU ;
     rdfs:label "RTU-VAV-01"@en ;
-    phIoT:siteRef ex:Campus_Anon ;
+    phIoT:siteRef ex:ACME_Site ;
     brick:feeds ex:Floor_1, ex:Floor_2 ;
     brick:hasPoint ex:P_DischAirTemp, ex:P_DischAirTempSp, ex:P_SupplyFanCmd,
         ex:P_SupplyFanStat, ex:P_SupplyFlow, ex:P_DuctStatic, ex:P_OaDamper,

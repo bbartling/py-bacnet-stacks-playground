@@ -65,7 +65,7 @@ def create_app(bundle_path: Path | None = None, *, auto_tick: bool = True) -> Fa
         yield
         ticker_stop.set()
 
-    app = FastAPI(title="Vibe 26 RDF EnergyPlus Lab", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="ACME Building — Vibe 26 functional test lab", version="0.2.0", lifespan=lifespan)
     app.state.runtime = runtime
     app.state.bundle_path = path
 

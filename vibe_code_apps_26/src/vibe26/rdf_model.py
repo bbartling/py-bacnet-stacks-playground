@@ -102,7 +102,7 @@ def load_rdf(path: Path | None = None) -> RdfModel:
         label = str(o)
         break
 
-    floor_area_m2 = _literal_float(g, building, EX.grossAreaM2) or 9290.3
+    floor_area_m2 = _literal_float(g, building, EX.grossAreaM2) or 3158.7
 
     equipment: dict[str, RdfEquipment] = {}
     points: dict[str, RdfPoint] = {}
@@ -171,7 +171,7 @@ def load_rdf(path: Path | None = None) -> RdfModel:
 
     equipment[str(building)] = RdfEquipment(
         uri=str(building),
-        label=label or "Generic Office",
+        label=label or "ACME Building",
         brick_type="Building",
     )
 
@@ -183,7 +183,7 @@ def load_rdf(path: Path | None = None) -> RdfModel:
 
     return RdfModel(
         building_uri=str(building),
-        building_label=label or "Generic Office",
+        building_label=label or "ACME Building",
         floor_area_m2=floor_area_m2,
         equipment=equipment,
         points=points,
