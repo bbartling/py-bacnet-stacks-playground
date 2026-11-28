@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+  <title>ACME T&amp;B lab — choose simulator</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body class="hub-body">
+  <header class="hdr-compact">
+    <div class="hdr-brand">
+      <span class="sim-tag">ENERGYPLUS DIGITAL TWIN</span>
+      <h1>Test &amp; balance simulators</h1>
+      <span class="hdr-meta mono">ACME office CZ6A · Open-FDD roles</span>
+    </div>
+  </header>
+  <main class="hub-main">
+    <p class="hub-lead">Run airside and waterside commissioning passes separately — same Alfalfa replay bundle, independent state and reports.</p>
+    <div class="hub-cards">
+      <a class="hub-card glow-air" href="/airside">
+        <h2>Airside simulator</h2>
+        <p>RTU, dampers, mixing, DX + gas, supply fan, duct static, VAV branches, fan / system curves.</p>
+        <ul class="mono hub-tests">
+          <li>ahu.recirc</li>
+          <li>vav.max_cool</li>
+          <li>static pressure reset</li>
+          <li>damper stroke</li>
+        </ul>
+        <span class="hub-cta">Open airside →</span>
+      </a>
+      <a class="hub-card glow-water" href="/waterside">
+        <h2>Waterside simulator</h2>
+        <p>Boiler, HW pump VFD, headers, isolation / balance valves, reheat 2-way, DP + bypass.</p>
+        <ul class="mono hub-tests">
+          <li>pump curve / DP</li>
+          <li>valve stroke (max flow)</li>
+          <li>boiler enable / reset</li>
+          <li>min-flow bypass</li>
+        </ul>
+        <span class="hub-cta">Open waterside →</span>
+      </a>
+    </div>
+  </main>
+</body>
+</html>

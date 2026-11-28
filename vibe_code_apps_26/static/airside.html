@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-reduced-motion="false">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+  <title>Airside T&amp;B — ACME digital twin</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body class="domain-lab" data-domain="airside">
+  <header class="hdr-compact">
+    <a class="back-hub" href="/">← Hub</a>
+    <div class="hdr-brand">
+      <span class="sim-tag">AIRSIDE T&amp;B</span>
+      <h1>RTU / duct / VAV</h1>
+      <span id="prov-label" class="hdr-meta mono"></span>
+    </div>
+    <div class="ctrl-bar">
+      <label>Speed <input id="ctl-speed" type="range" min="0.25" max="10" step="0.25" value="2" /> <span id="speed-label" class="mono">2×</span></label>
+      <button type="button" id="btn-pause">Pause</button>
+      <button type="button" id="btn-1x">1×</button>
+      <button type="button" id="btn-10x">10×</button>
+      <label class="hdr-units">Units <select id="ctl-units"><option value="si">SI</option><option value="imperial">Imperial</option></select></label>
+      <label><input type="checkbox" id="ctl-reduced-motion" /> Reduced motion</label>
+    </div>
+  </header>
+  <div class="domain-grid">
+    <section class="card schem-card">
+      <h3>Airside schematic <span id="claim-tag" class="mono curve-src"></span></h3>
+      <div class="schem-wrap">
+        <svg id="schem-svg" class="pid schem" aria-label="Airside schematic"></svg>
+        <canvas id="schem-canvas" class="schem-overlay" width="980" height="420"></canvas>
+      </div>
+      <label class="drag-label">Supply fan VFD <input id="ctl-fan" type="range" min="15" max="100" value="72" /></label>
+    </section>
+    <section class="card">
+      <h3>Fan curve + system <span id="curve-src" class="mono curve-src"></span></h3>
+      <canvas id="chart-curve" class="trend" width="460" height="240"></canvas>
+    </section>
+    <section class="card test-card">
+      <h3>Airside test report</h3>
+      <button type="button" id="btn-run-tests">Run airside suite</button>
+      <pre id="test-console" class="console">Ready.</pre>
+    </section>
+  </div>
+  <script>window.VIBE_API_PREFIX = "/api/airside"; window.VIBE_CURVE = "fan";</script>
+  <script src="/static/sim_common.js"></script>
+  <script src="/static/schematic.js"></script>
+  <script src="/static/curves.js"></script>
+  <script src="/static/airside.js"></script>
+</body>
+</html>

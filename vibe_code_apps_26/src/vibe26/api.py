@@ -11,6 +11,8 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .airside_tests import run_airside_suite
+from .domain_sim import LabTwin
 from .export_lab import load_lab_bundle
 from .fdd_rules import run_all_rules
 from .functional_tests import (
@@ -22,7 +24,7 @@ from .functional_tests import (
 )
 from .hook_runner import BUILTIN_HOOKS, evaluate_builtin_hooks
 from .missions import COMMISSIONING_CHECKS, MISSIONS, run_missions
-from .sim_engine import SimRuntime
+from .waterside_tests import run_waterside_suite
 
 STATIC_DIR = Path(__file__).resolve().parents[2] / "static"
 
@@ -51,18 +53,39 @@ class ControlBody(BaseModel):
     idx: int | None = None
 
 
+def _apply_control(domain: str, lab: LabTwin, body: ControlBody) -> None:
+    rt = lab.air if domain == "airside" else lab.water
+    if body.paused is not None:
+        rt.control(paused=body.paused)
+    if body.speed is not None:
+        rt.control(speed=body.speed)
+    if body.mode is not None:
+        rt.control(mode=body.mode)
+    if body.lab_mode is not None:
+        lab.air._core.lab_mode = body.lab_mode
+    if body.role is not None:
+        lab.air._core.role = body.role
+    if body.units is not None:
+        rt.control(units=body.units)
+        other = lab.water if domain == "airside" else lab.air
+        other.control(units=body.units)
+    if body.idx is not None:
+        lab.air._core.idx = body.idx
+        lab.water.sync_from(lab.air)
+
+
 def create_app(bundle_path: Path | None = None, *, auto_tick: bool = True) -> FastAPI:
     path = bundle_path or Path(__file__).resolve().parents[2] / "fixtures" / "lab_bundle.json"
-    runtime = SimRuntime(bundle_path=str(path))
-    runtime.load()
+    lab = LabTwin(str(path))
+    runtime = lab.air._core
     ticker_stop = threading.Event()
 
     def ticker_loop() -> None:
         while not ticker_stop.is_set():
-            if not runtime.paused and runtime.mode == "auto":
-                steps = max(1, int(runtime.speed))
-                runtime.tick(steps)
-            ticker_stop.wait(1.0 / max(runtime.speed, 0.25))
+            if not lab.air._core.paused and lab.air._core.mode == "auto":
+                steps = max(1, int(lab.air._core.speed))
+                lab.tick_both(steps)
+            ticker_stop.wait(1.0 / max(lab.air._core.speed, 0.25))
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -74,6 +97,7 @@ def create_app(bundle_path: Path | None = None, *, auto_tick: bool = True) -> Fa
 
     app = FastAPI(title="ACME Building — Vibe 26 functional test lab", version="0.2.0", lifespan=lifespan)
     app.state.runtime = runtime
+    app.state.lab = lab
     app.state.bundle_path = path
 
     @app.get("/healthz")
@@ -214,9 +238,87 @@ def create_app(bundle_path: Path | None = None, *, auto_tick: bool = True) -> Fa
         runtime.functional_evidence = suite
         return suite
 
+    # --- Split T&B domains (airside vs waterside) ---
+
+    @app.get("/api/airside/state")
+    def air_state() -> dict:
+        return lab.air.state()
+
+    @app.get("/api/waterside/state")
+    def water_state() -> dict:
+        return lab.water.state()
+
+    @app.post("/api/airside/control")
+    def air_control(body: ControlBody) -> dict:
+        _apply_control("airside", lab, body)
+        return lab.air.state()
+
+    @app.post("/api/waterside/control")
+    def water_control(body: ControlBody) -> dict:
+        _apply_control("waterside", lab, body)
+        return lab.water.state()
+
+    @app.post("/api/airside/tick")
+    def air_tick(steps: int = 1) -> dict:
+        lab.tick_both(steps)
+        return lab.air.state()
+
+    @app.post("/api/waterside/tick")
+    def water_tick(steps: int = 1) -> dict:
+        lab.tick_both(steps)
+        return lab.water.state()
+
+    @app.post("/api/airside/fault")
+    def air_fault(body: FaultBody) -> dict:
+        try:
+            lab.air.inject_fault(body.fault_id, body.active)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return lab.air.state()
+
+    @app.post("/api/waterside/fault")
+    def water_fault(body: FaultBody) -> dict:
+        try:
+            lab.water.inject_fault(body.fault_id, body.active)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return lab.water.state()
+
+    @app.post("/api/airside/write")
+    def air_write(body: WriteSimBody) -> dict:
+        lab.air.write_override(body.key, body.value)
+        return lab.air.state()
+
+    @app.post("/api/waterside/write")
+    def water_write(body: WriteSimBody) -> dict:
+        lab.water.write_override(body.key, body.value)
+        return lab.water.state()
+
+    @app.post("/api/airside/tests/run")
+    def air_tests_run() -> dict:
+        bundle = load_lab_bundle(path)
+        suite = run_airside_suite(bundle)
+        lab.air.functional_evidence = suite
+        return suite
+
+    @app.post("/api/waterside/tests/run")
+    def water_tests_run() -> dict:
+        bundle = load_lab_bundle(path)
+        suite = run_waterside_suite(bundle)
+        lab.water.functional_evidence = suite
+        return suite
+
+    @app.get("/airside")
+    def airside_page() -> FileResponse:
+        return FileResponse(STATIC_DIR / "airside.html")
+
+    @app.get("/waterside")
+    def waterside_page() -> FileResponse:
+        return FileResponse(STATIC_DIR / "waterside.html")
+
     @app.get("/")
     def index() -> FileResponse:
-        return FileResponse(STATIC_DIR / "index.html")
+        return FileResponse(STATIC_DIR / "hub.html")
 
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     return app

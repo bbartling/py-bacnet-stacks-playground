@@ -35,6 +35,12 @@ FAULT_CATALOG: dict[str, dict[str, str]] = {
     "mat_sensor_fail": {"title": "MAT sensor failed", "severity": "warning"},
     "zone_sensor_bias": {"title": "Zone temp sensor +2 °C bias", "severity": "warning"},
     "simultaneous_heat_cool": {"title": "Simultaneous reheat + cold deck", "severity": "major"},
+    "pump_vfd_fault": {"title": "HW pump VFD fault (40% speed)", "severity": "critical"},
+    "hw_dp_sensor_drift": {"title": "HW DP sensor drift (+12%)", "severity": "warning"},
+    "bypass_stuck_closed": {"title": "HW bypass valve stuck closed", "severity": "major"},
+    "boiler_fail_to_fire": {"title": "Boiler fail to ignite", "severity": "critical"},
+    "low_hw_flow": {"title": "Low HW loop flow", "severity": "major"},
+    "isolation_valve_leak": {"title": "Isolation valve passing", "severity": "minor"},
 }
 
 
@@ -193,6 +199,9 @@ class SimRuntime:
             p["discharge_air_volume_flow_rate"] = (p.get("discharge_air_volume_flow_rate") or 2.4) * 0.45
             p["supply_fan_command"] = (p.get("supply_fan_command") or 0.85) * 0.45
             p["discharge_air_static_pressure"] = (p.get("discharge_air_static_pressure") or 800) * 0.55
+        if "pump_vfd_fault" in self.faults:
+            p["pump_command"] = (p.get("pump_command") or 0.5) * 0.4
+            p["chilled_water_pump_command"] = p["pump_command"]
         if "vav_damper_stuck" in self.faults:
             for k in list(p.keys()):
                 if k.startswith("discharge_air_volume_flow_rate@") or k.startswith("vav_flow:"):

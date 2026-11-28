@@ -18,3 +18,14 @@ def test_dashboard_api(tmp_path: Path):
     sim = client.get("/api/sim/state").json()
     assert sim["claim"]
     assert client.get("/").status_code == 200
+    assert client.get("/airside").status_code == 200
+    assert client.get("/waterside").status_code == 200
+    air = client.get("/api/airside/state").json()
+    assert air["domain"] == "airside"
+    assert air["topology"]["nodes"]
+    water = client.get("/api/waterside/state").json()
+    assert water["domain"] == "waterside"
+    suite_air = client.post("/api/airside/tests/run").json()
+    assert "recirc" in suite_air
+    suite_w = client.post("/api/waterside/tests/run").json()
+    assert "pump_curve_dp" in suite_w

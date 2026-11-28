@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Capture Ops Lab screenshots with live sim assertions (Playwright)."""
+"""Capture split airside/waterside sim screenshots and short demo clips."""
 
 from __future__ import annotations
 
 import argparse
+import shutil
 import subprocess
 import sys
 import time
@@ -11,13 +12,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs" / "screenshots"
-
-
-def _post(url: str) -> None:
-    import urllib.request
-
-    req = urllib.request.Request(url, method="POST", headers={"Content-Type": "application/json"}, data=b"{}")
-    urllib.request.urlopen(req, timeout=30)
 
 
 def _wait_http(url: str, timeout: float = 45.0) -> None:
@@ -35,38 +29,45 @@ def _wait_http(url: str, timeout: float = 45.0) -> None:
     raise RuntimeError(f"server not ready: {url}")
 
 
-def _text(el_id: str) -> str:
-    return f"document.getElementById('{el_id}')?.textContent || ''"
+def _tick(base: str, n: int = 8) -> None:
+    import urllib.request
+
+    req = urllib.request.Request(f"{base}/api/airside/tick?steps={n}", method="POST")
+    urllib.request.urlopen(req, timeout=30)
 
 
-def _assert_page_live(page) -> None:
-    """Fail fast if placeholders or empty RDF tree."""
-    page.wait_for_function(
-        f"""async () => {{
-          for (let i = 0; i < 24; i++) {{
-            await fetch('/api/sim/tick?steps=5', {{method: 'POST'}});
-            const s = await fetch('/api/sim/state').then(r => r.json());
-            if (s.points?.outdoor_air_intake_temperature != null && s.points?.discharge_air_temperature != null) {{
-              return true;
-            }}
-            await new Promise(r => setTimeout(r, 200));
-          }}
-          return false;
-        }}""",
-        timeout=25_000,
+def record_domain_clip(browser, base: str, route: str, dest_stem: str) -> Path:
+    from playwright.sync_api import sync_playwright  # noqa: F401
+
+    clip_dir = DOCS / "_clips"
+    clip_dir.mkdir(parents=True, exist_ok=True)
+    context = browser.new_context(
+        viewport={"width": 1280, "height": 800},
+        record_video_dir=str(clip_dir),
+        record_video_size={"width": 1280, "height": 800},
     )
-    page.wait_for_function(
-        """() => {
-          const t = document.getElementById('pid-OA')?.textContent || '';
-          return t.length > 2 && !t.includes('\\u2026') && !t.includes('—');
-        }""",
-        timeout=15_000,
-    )
-    oa = page.evaluate(_text("pid-OA"))
-    assert "—" not in oa and "…" not in oa, f"pid-OA not live: {oa!r}"
-    tree = page.locator("#tree-root").inner_text()
-    assert len(tree.strip()) > 20, "equipment tree empty"
-    assert "Building" in tree or "AHU" in tree or "VAV" in tree, f"tree unexpected: {tree[:80]!r}"
+    page = context.new_page()
+    page.goto(base + route)
+    page.wait_for_function("() => window.VIBE26_READY === true", timeout=25_000)
+    slider = "#ctl-fan" if "air" in route else "#ctl-pump"
+    for pct in (30, 55, 80, 45, 65):
+        page.locator(slider).fill(str(pct))
+        page.wait_for_timeout(350)
+        _tick(base, 6)
+        page.wait_for_timeout(250)
+    page.close()
+    context.close()
+    webm = next(clip_dir.glob("*.webm"), None)
+    out = DOCS / f"{dest_stem}.webm"
+    if webm:
+        shutil.move(webm, out)
+    for leftover in clip_dir.glob("*"):
+        leftover.unlink(missing_ok=True)
+    try:
+        clip_dir.rmdir()
+    except OSError:
+        pass
+    return out
 
 
 def run_capture(base: str, *, headless: bool = True) -> list[Path]:
@@ -76,70 +77,44 @@ def run_capture(base: str, *, headless: bool = True) -> list[Path]:
     written: list[Path] = []
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=headless)
+
         page = browser.new_page(viewport={"width": 1440, "height": 900})
         page.goto(base + "/")
-        page.wait_for_function("() => window.VIBE26_READY === true", timeout=25_000)
-        for _ in range(6):
-            _post(base + "/api/sim/tick?steps=10")
-            time.sleep(0.12)
-        page.evaluate("() => window.vibe26Refresh && window.vibe26Refresh()")
-        page.wait_for_timeout(400)
-        _assert_page_live(page)
-        page.wait_for_timeout(600)
+        assert "Airside simulator" in page.content()
+        written.append(DOCS / "acme_tb_hub.png")
+        page.screenshot(path=str(written[-1]), full_page=True)
+        print(f"wrote {written[-1]}")
 
-        shots: list[tuple[str, str]] = [
-            ("acme_simulator_hw_loop", "#pid-svg"),
-            ("acme_curves_fan_pump", "#curves-panel"),
-            ("acme_functional_recirc", "#hooks-panel"),
-            ("acme_functional_max_cool", "#hooks-panel"),
-            ("acme_max_cool_fan_operating_point", "#fan-curve-card"),
-            ("acme_simulator_full_page", "body"),
-        ]
-
-        for fname, selector in shots:
-            if fname == "acme_functional_recirc":
-                page.goto(base + "/?tab=hooks")
-                page.wait_for_timeout(500)
-                page.evaluate("""async () => {
-                  const ev = await fetch('/api/functional/recirc', {method:'POST'}).then(r => r.json());
-                  const b = ev.recirc;
-                  document.getElementById('hook-console').textContent =
-                    [`${b.passed ? 'PASS' : 'FAIL'} ${b.test_id}: ${b.summary}`]
-                      .concat((b.hooks||[]).map(h => `  ${h.passed ? 'PASS' : 'FAIL'} ${h.hook_id}: ${h.detail}`))
-                      .join('\\n');
-                }""")
-                page.wait_for_timeout(400)
-            elif fname == "acme_functional_max_cool":
-                page.goto(base + "/?tab=hooks")
-                page.wait_for_timeout(400)
-                page.evaluate("""async () => {
-                  await fetch('/api/functional/recirc', {method:'POST'});
-                  const ev = await fetch('/api/functional/max-cool', {method:'POST'}).then(r => r.json());
-                  const b = ev.max_cool;
-                  document.getElementById('hook-console').textContent =
-                    [`${b.passed ? 'PASS' : 'FAIL'} ${b.test_id}: ${b.summary}`]
-                      .concat((b.hooks||[]).map(h => `  ${h.passed ? 'PASS' : 'FAIL'} ${h.hook_id}: ${h.detail}`))
-                      .join('\\n');
-                }""")
-                page.wait_for_timeout(400)
-            elif fname == "acme_max_cool_fan_operating_point":
-                page.evaluate("() => fetch('/api/functional/run', {method:'POST'})")
-                page.goto(base + "/")
-                page.wait_for_timeout(1200)
-                _assert_page_live(page)
-            elif fname == "acme_simulator_full_page":
-                page.goto(base + "/")
-                page.wait_for_timeout(800)
-                page.locator("#sim-main-panel").scroll_into_view_if_needed()
-                page.wait_for_timeout(300)
-
-            path = DOCS / f"{fname}.png"
-            if selector == "body":
-                page.screenshot(path=str(path), full_page=True)
-            else:
-                page.locator(selector).screenshot(path=str(path))
+        for route, stem, panel in (
+            ("/airside", "acme_airside", ".domain-grid"),
+            ("/waterside", "acme_waterside", ".domain-grid"),
+        ):
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.goto(base + route)
+            page.wait_for_function("() => window.VIBE26_READY === true", timeout=25_000)
+            for _ in range(8):
+                _tick(base)
+                time.sleep(0.15)
+            page.locator("#btn-run-tests").click()
+            page.wait_for_function(
+                "() => (document.getElementById('test-console')?.textContent || '').includes('Suite')",
+                timeout=15_000,
+            )
+            path = DOCS / f"{stem}_full.png"
+            page.screenshot(path=str(path), full_page=True)
             written.append(path)
             print(f"wrote {path}")
+            path2 = DOCS / f"{stem}_schematic.png"
+            page.locator(panel).screenshot(path=str(path2))
+            written.append(path2)
+            print(f"wrote {path2}")
+            page.close()
+
+        for route, stem in (("/airside", "acme_airside_anim"), ("/waterside", "acme_waterside_anim")):
+            clip = record_domain_clip(browser, base, route, stem)
+            if clip.is_file():
+                written.append(clip)
+                print(f"wrote {clip}")
 
         browser.close()
     return written
@@ -150,7 +125,7 @@ def main() -> int:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8026)
     parser.add_argument("--bundle", default=str(ROOT / "fixtures" / "lab_bundle.json"))
-    parser.add_argument("--no-server", action="store_true", help="Assume server already running")
+    parser.add_argument("--no-server", action="store_true")
     args = parser.parse_args()
     base = f"http://{args.host}:{args.port}"
 

@@ -1,4 +1,4 @@
-"""Playwright gate: live values and RDF tree before screenshots ship."""
+"""Playwright gate: split airside/waterside simulators."""
 
 from __future__ import annotations
 
@@ -44,39 +44,27 @@ def live_server():
     __import__("importlib").util.find_spec("playwright") is None,
     reason="playwright not installed",
 )
-def test_ui_live_no_placeholders(live_server: str) -> None:
+def test_hub_and_domain_sims_live(live_server: str) -> None:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page(viewport={"width": 1280, "height": 800})
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.goto(live_server)
-        page.wait_for_function("() => window.VIBE26_READY === true", timeout=20_000)
-        page.wait_for_function(
-            f"""async () => {{
-              for (let i = 0; i < 20; i++) {{
-                await fetch('http://127.0.0.1:{PORT}/api/sim/tick?steps=8', {{method: 'POST'}});
-                const s = await fetch('http://127.0.0.1:{PORT}/api/sim/state').then(r => r.json());
-                if (s.points?.outdoor_air_intake_temperature != null) return true;
-                await new Promise(r => setTimeout(r, 200));
-              }}
-              return false;
-            }}""",
-            timeout=20_000,
-        )
-        page.wait_for_function(
-            """() => {
-              const t = document.getElementById('pid-OA')?.textContent || '';
-              return t.length > 2 && !t.includes('\\u2026') && !t.includes('—');
-            }""",
-            timeout=15_000,
-        )
-        for el_id in ("pid-OA", "pid-MAT", "pid-DAT", "pid-SAP", "pid-PUMP", "pid-BOILER"):
-            text = page.evaluate(f"document.getElementById('{el_id}')?.textContent || ''")
-            assert "—" not in text, f"{el_id} placeholder: {text!r}"
-            assert "…" not in text, f"{el_id} loading: {text!r}"
-        tree = page.locator("#tree-root").inner_text()
-        assert "RTU" in tree or "AHU" in tree or "RoofTop" in tree
-        assert "Boiler" in tree or "boiler" in tree.lower()
-        assert "Pump" in tree or "pump" in tree.lower()
+        assert "Airside simulator" in page.content()
+        assert "Waterside simulator" in page.content()
+
+        for path, prov_id in (("/airside", "prov-label"), ("/waterside", "prov-label")):
+            page.goto(live_server.rstrip("/") + path)
+            page.wait_for_function("() => window.VIBE26_READY === true", timeout=25_000)
+            prov = page.locator(f"#{prov_id}").inner_text()
+            assert "EnergyPlus" in prov or "ACME" in prov
+            assert page.locator("#schem-svg .schem-node").count() >= 5
+            page.locator("#btn-run-tests").click()
+            page.wait_for_function(
+                "() => (document.getElementById('test-console')?.textContent || '').includes('Suite')",
+                timeout=15_000,
+            )
+            report = page.locator("#test-console").inner_text()
+            assert "Suite:" in report
         browser.close()
