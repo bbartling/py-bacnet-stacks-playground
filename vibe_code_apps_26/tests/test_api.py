@@ -1,0 +1,18 @@
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from vibe26.api import create_app
+from vibe26.export_lab import build_lab_bundle, write_lab_bundle
+
+
+def test_dashboard_api(tmp_path: Path):
+    bundle_path = tmp_path / "lab_bundle.json"
+    write_lab_bundle(build_lab_bundle(None), bundle_path)
+    client = TestClient(create_app(bundle_path))
+    assert client.get("/healthz").json()["ok"]
+    body = client.get("/api/bundle").json()
+    assert body["version"] == "1"
+    fdd = client.get("/api/fdd").json()
+    assert "results" in fdd
+    assert client.get("/").status_code == 200

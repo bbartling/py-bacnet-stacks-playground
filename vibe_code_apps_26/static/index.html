@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+  <title>Vibe 26 — RDF EnergyPlus VAV Lab</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <div class="badge">Generic office · 100k ft² · SI default</div>
+      <h1>RDF → EnergyPlus VAV simulation lab</h1>
+    </div>
+    <div class="toolbar">
+      <label><input type="checkbox" id="unit-toggle" /> Imperial display</label>
+      <button type="button" id="btn-play">Replay</button>
+      <button type="button" id="btn-pause">Pause</button>
+      <span id="sim-clock">—</span>
+    </div>
+  </header>
+  <div class="layout">
+    <aside class="panel" id="panel-tree">
+      <h2>Equipment (RDF)</h2>
+      <div class="tree" id="equip-tree"></div>
+    </aside>
+    <main class="panel" id="panel-main">
+      <h2>AHU / VAV schematic</h2>
+      <svg class="sch" viewBox="0 0 720 360" aria-label="AHU VAV schematic">
+        <rect class="box" x="20" y="120" width="100" height="100" rx="6" />
+        <text class="stitle" x="70" y="150" text-anchor="middle">OA</text>
+        <text class="sval" id="live-OA" x="70" y="175" text-anchor="middle">—</text>
+        <rect class="box" x="150" y="80" width="200" height="180" rx="8" />
+        <text class="stitle" x="250" y="110" text-anchor="middle">RTU-VAV-01</text>
+        <text class="sval" id="live-DAT" x="250" y="140" text-anchor="middle">DAT —</text>
+        <text class="sval" id="live-SAP" x="250" y="165" text-anchor="middle">SAP —</text>
+        <text class="sval" id="live-FLOW" x="250" y="190" text-anchor="middle">Flow —</text>
+        <path class="duct" d="M350 170 H520" />
+        <rect class="box" x="520" y="60" width="90" height="55" rx="4" />
+        <text class="stitle" x="565" y="85" text-anchor="middle">VAV L1N</text>
+        <text class="sval" id="live-Z1" x="565" y="105" text-anchor="middle">—</text>
+        <rect class="box" x="520" y="130" width="90" height="55" rx="4" />
+        <text class="stitle" x="565" y="155" text-anchor="middle">VAV L1E</text>
+        <text class="sval" id="live-Z2" x="565" y="175" text-anchor="middle">—</text>
+        <rect class="box" x="520" y="200" width="90" height="55" rx="4" />
+        <text class="stitle" x="565" y="225" text-anchor="middle">VAV L1C</text>
+        <text class="sval" id="live-Z3" x="565" y="245" text-anchor="middle">—</text>
+        <rect class="box" x="630" y="120" width="70" height="100" rx="4" />
+        <text class="stitle" x="665" y="175" text-anchor="middle">Zones</text>
+      </svg>
+      <div class="chart-row">
+        <div>
+          <h2>Fan: flow vs pressure</h2>
+          <canvas id="chart-fan-p" class="chart" width="400" height="160"></canvas>
+        </div>
+        <div>
+          <h2>Fan: flow vs power</h2>
+          <canvas id="chart-fan-w" class="chart" width="400" height="160"></canvas>
+        </div>
+      </div>
+      <h2>Operating point (replay)</h2>
+      <canvas id="chart-op" class="chart" width="800" height="160"></canvas>
+    </main>
+    <aside class="panel" id="panel-fdd">
+      <h2>FDD / functional test</h2>
+      <button type="button" id="btn-fdd">Run rules</button>
+      <div id="fdd-list"></div>
+    </aside>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

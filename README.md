@@ -4,7 +4,8 @@
   <a href="https://discord.gg/Ta48yQF8fC"><img src="https://img.shields.io/badge/Discord-Join%20Server-5865F2.svg?logo=discord&logoColor=white" alt="Discord"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.10%2B-blue?logo=python&logoColor=white" alt="Python"></a>
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="MIT">
-  <a href="vibe_code_apps_23/"><img src="https://img.shields.io/badge/active-vibe__code__apps__23-2ea44f" alt="Residential DSM lab"></a>
+  <a href="vibe_code_apps_26/"><img src="https://img.shields.io/badge/active-vibe__code__apps__26-2ea44f" alt="RDF EnergyPlus VAV lab"></a>
+  <a href="vibe_code_apps_23/"><img src="https://img.shields.io/badge/active-vibe__code__apps__23-009966" alt="Residential DSM lab"></a>
   <a href="vibe_code_apps_13/"><img src="https://img.shields.io/badge/active-vibe__code__apps__13-009966" alt="DIY BACnet router"></a>
   <a href="vibe_code_apps_16/"><img src="https://img.shields.io/badge/active-vibe__code__apps__16-009966" alt="Rust BACnet lab"></a>
   <a href="https://overthewire.org/wargames/bandit/"><img src="https://img.shields.io/badge/Linux-OverTheWire%20Bandit-FCC624?logo=linux&logoColor=black" alt="Bandit Linux"></a>
@@ -65,6 +66,7 @@ The [networking course](lessons/INDEX.md) goes from Rust fundamentals through IP
 | **OpenFDD WattLab (app 20)** | EnergyPlus ECM screens *(completed reference)* | [`vibe_code_apps_20/`](vibe_code_apps_20/) |
 | **Demand twin (app 21)** | Liberty cooling DR twin *(completed reference)* | [`vibe_code_apps_21/`](vibe_code_apps_21/) |
 | **Lakeside ES (app 22)** | Lakeside heating DSM / grid-search stack *(completed reference)* | [`vibe_code_apps_22/`](vibe_code_apps_22/) |
+| **RDF EnergyPlus VAV lab (app 26)** | Turtle/Brick office → autosized VAV E+ screen, curves, FDD dashboard | [`vibe_code_apps_26/`](vibe_code_apps_26/) |
 | **Residential DSM lab (app 23)** | Heat-pump home DR + thermostat/battery grid search | [`vibe_code_apps_23/`](vibe_code_apps_23/) |
 | **Live BACnet twin (app 24)** | Priority-array RTU twin + BAS mimic (`SURROGATE_PLANT_V1`) | [`vibe_code_apps_24/`](vibe_code_apps_24/) |
 | **PID hunting tutorial (app 25)** | Open-FDD PID-HUNT-1 notebook + synthetic AO math | [`vibe_code_apps_25/`](vibe_code_apps_25/) |

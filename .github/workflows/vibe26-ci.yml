@@ -1,0 +1,40 @@
+name: vibe26-ci
+on:
+  push:
+    branches: [develop, main]
+    paths:
+      - "vibe_code_apps_26/**"
+      - ".github/workflows/vibe26-ci.yml"
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "vibe_code_apps_26/**"
+      - ".github/workflows/vibe26-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    defaults:
+      run:
+        working-directory: vibe_code_apps_26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install Vibe 26
+        run: |
+          python -m pip install -U pip
+          pip install -e ".[dev]"
+      - name: Regenerate fixture smoke
+        run: python -m vibe26.cli lab fixture --out fixtures/lab_bundle.json
+      - name: Pytest
+        run: python -m pytest
+      - name: Ruff
+        run: python -m ruff check src tests

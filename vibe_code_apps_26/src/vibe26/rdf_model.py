@@ -1,0 +1,192 @@
+"""Load Brick / Haystack-tagged RDF and build equipment trees + point map."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote
+
+from rdflib import Graph, Namespace, URIRef
+from rdflib.namespace import RDF, RDFS
+
+BRICK = Namespace("https://brickschema.org/schema/Brick#")
+EX = Namespace("https://example.lab/vibe26/generic-office#")
+
+PACKAGE_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_RDF = PACKAGE_ROOT / "assets" / "office_generic_sample.ttl"
+
+
+@dataclass
+class RdfPoint:
+    uri: str
+    label: str
+    role: str
+    unit: str
+    energyplus_key: str
+    energyplus_variable: str
+    energyplus_zone: str
+    design_value_si: float | None = None
+
+
+@dataclass
+class RdfEquipment:
+    uri: str
+    label: str
+    brick_type: str
+    children: list[str] = field(default_factory=list)
+    points: list[str] = field(default_factory=list)
+    energyplus_zone: str = ""
+
+
+@dataclass
+class RdfModel:
+    building_uri: str
+    building_label: str
+    floor_area_m2: float
+    equipment: dict[str, RdfEquipment]
+    points: dict[str, RdfPoint]
+    feeds: list[tuple[str, str]]
+
+    def equipment_tree(self) -> dict[str, Any]:
+        def node(uri: str) -> dict[str, Any]:
+            eq = self.equipment[uri]
+            return {
+                "uri": uri,
+                "label": eq.label,
+                "type": eq.brick_type,
+                "energyplus_zone": eq.energyplus_zone or None,
+                "points": [self.points[p].__dict__ for p in eq.points if p in self.points],
+                "children": [node(c) for c in eq.children if c in self.equipment],
+            }
+
+        return node(self.building_uri)
+
+
+def _local_name(uri: str) -> str:
+    if "#" in uri:
+        return unquote(uri.rsplit("#", 1)[-1])
+    return unquote(uri.rsplit("/", 1)[-1])
+
+
+def _literal_float(g: Graph, subj: URIRef, pred: URIRef) -> float | None:
+    for _s, _p, o in g.triples((subj, pred, None)):
+        try:
+            return float(o)
+        except (TypeError, ValueError):
+            try:
+                return float(str(o).split("^", 1)[0])
+            except ValueError:
+                return None
+    return None
+
+
+def load_rdf(path: Path | None = None) -> RdfModel:
+    path = Path(path or DEFAULT_RDF)
+    g = Graph()
+    g.parse(path, format="turtle")
+    g.bind("brick", BRICK)
+    g.bind("ex", EX)
+
+    building = None
+    for s, _p, o in g.triples((None, RDF.type, BRICK.Building)):
+        building = s
+        break
+    if building is None:
+        raise ValueError(f"No brick:Building in {path}")
+
+    label = ""
+    for _s, _p, o in g.triples((building, RDFS.label, None)):
+        label = str(o)
+        break
+
+    floor_area_m2 = _literal_float(g, building, EX.grossAreaM2) or 9290.3
+
+    equipment: dict[str, RdfEquipment] = {}
+    points: dict[str, RdfPoint] = {}
+    feeds: list[tuple[str, str]] = []
+
+    for s, _p, o in g.triples((None, RDF.type, None)):
+        if not isinstance(o, URIRef):
+            continue
+        if str(o).startswith(str(BRICK)):
+            uri = str(s)
+            if uri in equipment:
+                continue
+            eq_label = next((str(lbl) for _s, _p, lbl in g.triples((s, RDFS.label, None))), _local_name(uri))
+            brick_type = _local_name(str(o))
+            ep_zone = ""
+            for _s, _p, z in g.triples((s, EX.energyplusZone, None)):
+                ep_zone = str(z)
+            equipment[uri] = RdfEquipment(
+                uri=uri,
+                label=eq_label,
+                brick_type=brick_type,
+                energyplus_zone=ep_zone,
+            )
+
+    for s, _p, o in g.triples((None, BRICK.hasPart, None)):
+        parent, child = str(s), str(o)
+        if parent in equipment and child in equipment:
+            equipment[parent].children.append(child)
+
+    for s, _p, o in g.triples((None, BRICK.hasPoint, None)):
+        parent, child = str(s), str(o)
+        if parent in equipment:
+            equipment[parent].points.append(child)
+
+    for s, _p, o in g.triples((None, BRICK.feeds, None)):
+        feeds.append((str(s), str(o)))
+
+    for s, _p, o in g.triples((None, RDF.type, None)):
+        type_name = _local_name(str(o))
+        if not (
+            str(o).startswith(str(BRICK))
+            and any(tag in type_name for tag in ("Sensor", "Setpoint", "Command", "Parameter", "Status"))
+        ):
+            continue
+        uri = str(s)
+        if uri in points:
+            continue
+        pt_label = next((str(lbl) for _s, _p, lbl in g.triples((s, RDFS.label, None))), _local_name(uri))
+        role = next((str(r) for _s, _p, r in g.triples((s, EX.role, None))), "")
+        ep_key = next((str(r) for _s, _p, r in g.triples((s, EX.energyplusKey, None))), "")
+        ep_var = next((str(r) for _s, _p, r in g.triples((s, EX.energyplusVariable, None))), "")
+        ep_zone = next((str(r) for _s, _p, r in g.triples((s, EX.energyplusZone, None))), "")
+        design = _literal_float(g, s, EX.designValue)
+        points[uri] = RdfPoint(
+            uri=uri,
+            label=pt_label,
+            role=role or _local_name(uri),
+            unit="",
+            energyplus_key=ep_key,
+            energyplus_variable=ep_var,
+            energyplus_zone=ep_zone,
+            design_value_si=design,
+        )
+
+    equipment[str(building)] = RdfEquipment(
+        uri=str(building),
+        label=label or "Generic Office",
+        brick_type="Building",
+    )
+
+    # attach floors under building
+    for s, _p, o in g.triples((building, BRICK.hasPart, None)):
+        child = str(o)
+        if child in equipment:
+            equipment[str(building)].children.append(child)
+
+    return RdfModel(
+        building_uri=str(building),
+        building_label=label or "Generic Office",
+        floor_area_m2=floor_area_m2,
+        equipment=equipment,
+        points=points,
+        feeds=feeds,
+    )
+
+
+def write_equipment_tree_json(model: RdfModel, dest: Path) -> None:
+    dest.write_text(json.dumps(model.equipment_tree(), indent=2), encoding="utf-8")

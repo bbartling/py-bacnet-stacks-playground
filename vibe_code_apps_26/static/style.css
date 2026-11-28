@@ -1,0 +1,77 @@
+:root {
+  --bg: #0f1419;
+  --panel: #1a222c;
+  --text: #e8eef4;
+  --muted: #8b9aab;
+  --accent: #2dd4bf;
+  --warn: #f59e0b;
+  --bad: #f87171;
+  --good: #4ade80;
+  --line: #2d3a4a;
+}
+html[data-theme="light"] {
+  --bg: #f4f6f8;
+  --panel: #fff;
+  --text: #1a222c;
+  --muted: #5a6b7d;
+  --line: #d0d7de;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+header {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+.badge { color: var(--accent); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.layout {
+  display: grid;
+  grid-template-columns: 260px 1fr 320px;
+  gap: 0;
+  min-height: calc(100vh - 72px);
+}
+.panel {
+  border-right: 1px solid var(--line);
+  padding: 1rem;
+  overflow: auto;
+}
+.panel:last-child { border-right: none; border-left: 1px solid var(--line); }
+.panel h2 { font-size: 0.85rem; text-transform: uppercase; color: var(--muted); margin: 0 0 0.75rem; }
+.tree ul { list-style: none; padding-left: 1rem; margin: 0; }
+.tree li { margin: 0.25rem 0; cursor: pointer; }
+.tree li:hover { color: var(--accent); }
+.chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+canvas.chart { width: 100%; height: 160px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.fdd-item { padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+.fdd-item.pass .status { color: var(--good); }
+.fdd-item.fail .status { color: var(--bad); }
+.toolbar { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; }
+button {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.35rem 0.65rem;
+  cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+.sch { width: 100%; max-width: 640px; }
+.duct { stroke: var(--muted); stroke-width: 8; fill: none; }
+.box { fill: var(--panel); stroke: var(--line); }
+.stitle { font-size: 12px; fill: var(--text); font-weight: 600; }
+.sval { font-size: 11px; fill: var(--accent); }
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: 1fr; }
+  .panel { border-right: none; border-bottom: 1px solid var(--line); }
+}
