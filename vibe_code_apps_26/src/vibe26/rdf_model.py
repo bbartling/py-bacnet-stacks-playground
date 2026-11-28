@@ -16,7 +16,7 @@ EX = Namespace("https://example.lab/vibe26/generic-office#")
 OFDD_ROLE = URIRef(str(EX) + "ofddRole")
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_RDF = PACKAGE_ROOT / "assets" / "office_generic_sample.ttl"
+DEFAULT_RDF = PACKAGE_ROOT / "model" / "acme_building.ttl"
 
 
 @dataclass

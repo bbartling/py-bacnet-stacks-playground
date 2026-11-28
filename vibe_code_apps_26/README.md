@@ -1,96 +1,89 @@
-# Vibe 26 — ACME Building functional test lab
+# Vibe 26 — ACME Building functional-test lab
 
-Self-contained **ACME Building** simulator: a Brick / Haystack-tagged **RDF** model tied to an **EnergyPlus** VAV office run, with **fan curves**, **RDF-mapped minute timeseries**, and a **CSP-safe** web dashboard for functional testing (NF-style hooks, FDD rule prototyping, optional **BACpypes3** replay points).
+Prototype **test-and-balance (T&B)** lab for a fictional **ACME** two-story office: RDF building model, minute-scale replay, airside and waterside schematics, and hook-driven functional tests. Intended for porting to a **Normal Framework** functional-test plugin. No live building identity in the repo.
 
-The **ACME Building** is the public placeholder name only (~34,000 ft², two-story, ASHRAE CZ6A): one rooftop DX + gas RTU-VAV with ERV/economizer/VFD, hydronic reheat, and ~36 VAV terminals. EnergyPlus replay targets Alfalfa `office_2story_cz6a` when available; no real organization, address, or site identity appears in the repo.
+## Quick start
 
-## Quick start (local)
+### Linux
 
 ```bash
 cd vibe_code_apps_26
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -U pip
 pip install -e ".[dev]"
-python -m vibe26.cli lab fixture --out fixtures/lab_bundle.json
+python -m playwright install chromium
 vibe26 serve --port 8026
 ```
 
-Open http://127.0.0.1:8026/
+Open `http://127.0.0.1:8026/`.
 
-**Ops Lab UI:** tabbed simulator (P&amp;ID with **HW boiler/pump loop**, VAV grid, fan + **pump curves** with live operating points), Operator HMI, **Fault Lab**, **Commissioning**, **Missions**, **Hook validation** with **ahu.recirc** and **vav.max_cool** functional-test sequences (1-minute SI replay, no supply airflow station), session log export.
+### Windows (PowerShell)
 
-![ACME schematic with HW loop](docs/screenshots/acme_simulator_hw_loop.png)
-
-### Full pipeline (needs EnergyPlus 26.x)
-
-```bash
-export ENERGYPLUS_EXE=/path/to/energyplus
-python -m vibe26.cli lab run --out .artifacts/vibe26_lab
-vibe26 serve --bundle .artifacts/vibe26_lab/lab_bundle.json
+```powershell
+cd vibe_code_apps_26
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -U pip
+pip install -e ".[dev]"
+python -m playwright install chromium
+vibe26 serve --port 8026
 ```
 
-### Docker (dashboard + fixtures, no EnergyPlus in image)
+Open `http://127.0.0.1:8026/`.
+
+### Docker
 
 ```bash
+cd vibe_code_apps_26
 docker build -t vibe26-lab .
 docker run --rm -p 8026:8026 vibe26-lab
 ```
 
-### Optional BACnet
+No network download and no EnergyPlus install are required for the default dashboard; replay and curves ship in `fixtures/lab_bundle.json`.
 
-```bash
-pip install -e ".[bacnet]"
-vibe26 bacnet --bundle fixtures/lab_bundle.json -- \
-  --name LabAHU --instance 26001 --address 192.168.204.26/24:47808
-```
-
-Writes affect the replay buffer only (not a live BAS).
-
-## Open-FDD data model (release/5.0.22)
-
-Point **roles**, RDF `ex:ofddRole` tags, lab replay keys, and NF-style hook reads use the same identifiers as [bbartling/open-fdd](https://github.com/bbartling/open-fdd) branch `release/5.0.22`:
-
-- `roles/openfdd-roles.json` — canonical role ids and SI units (`src/vibe26/openfdd_roles.py`)
-- `sql/fdd/registry.yaml` + `sql/fdd/tuning_catalog.json` — rule input roles (lab FDD helpers mirror these names)
-- `shared/rule-tuning.js` — tuning keys referenced by bundled rule ids
-- Sample TTL uses `local:ofddRole` in Open-FDD’s `example_building.ttl` pattern; this lab uses `ex:ofddRole` on each `s223:Point` / sensor individual
-
-**223P vs Haystack:** ASHRAE 223P individuals and relationships are used where Open-FDD already exports them (`ashrae223_role` on Alfalfa points). Where the s223 export is still incomplete, the TTL keeps Haystack-style markers and the simulator exposes Open-FDD Haystack-backed role ids instead.
-
-### 223P / role gaps in this lab
-
-| Topic | Behavior in Vibe 26 |
-| --- | --- |
-| Terminal reheat valve | `terminal_unit_heating_valve_position_command` from Haystack markers; full s223 terminal valve individual pending in Open-FDD site export |
-| Outdoor air damper | `outdoor_air_intake_damper_position` (%), derived from economizer fraction — not a native Alfalfa SQL column |
-| Occupancy | `occupancy_status` not in the EnergyPlus replay slice; defaults to occupied unless injected for functional tests |
-| Supply fan command | Replay stores normalized `supply_fan_command` (0–1); some Open-FDD registry notes use 0–100 for damper commands |
-
-## What ships
-
-| Piece | Path |
-| --- | --- |
-| Sample RDF (ACME Building, ~34k ft² CZ6A) | `assets/office_generic_sample.ttl` |
-| Prototype IDF base | `assets/prototype_office_vav.idf` |
-| CI fixture bundle (no E+) | `fixtures/lab_bundle.json` |
-| Dashboard | `static/` |
-| Sizing parser (vibe20 subset) | `src/vibe26/sizing.py` |
-
-## Tests (CI without EnergyPlus)
+### Tests
 
 ```bash
 python -m pytest
 python -m ruff check src tests
 ```
 
-## Reuse map
+## How it works
 
-- **vibe20** — `5ZoneAirCooled.idf`, sizing inventory patterns  
-- **vibe21** — native EnergyPlus runner pattern  
-- **vibe24** — FastAPI static dashboard + BACnet commandable pattern  
-- **lessons/grid_search** — `eplus_lab.py` run metrics helpers (conceptual)  
-- **agentic_ai/skills/energyplus-*** — engineering guardrails in docs  
+1. **Model** — `model/acme_building.ttl` describes the ACME RTU-VAV plant in Brick / Haystack tags. Each point carries an **Open-FDD role** (`ex:ofddRole`); where 223P export is incomplete, Haystack markers hold the same role ids.
+2. **Topology** — `topology.py` lays out airside ducts and waterside pipes on an 8px grid from the bundle’s VAV zones and equipment roles.
+3. **Schematic** — the SVG dashboard maps roles to **value badges** on equipment (fan VFD, zone Q/ZT, reheat V, pump dP, etc.).
+4. **Replay** — `fixtures/lab_bundle.json` bundles the RDF tree, fan/pump curves, and 1440-minute series. EnergyPlus-derived design and scenario CSVs live under `fixtures/acme_office_cz6a/` (offline replay only).
+5. **T&B suites** — **Airside** and **waterside** functional-test pages run scripted checks (particles on pipes, badge layout, orthogonal edges, domain step responses). Use **Run tests** on each simulator page or pytest.
 
-## Screenshots
+Optional: rebuild the committed bundle from fixtures with `python scripts/build_acme_lab_bundle.py`. Full EnergyPlus re-simulation is a separate `vibe26 lab run` path when `ENERGYPLUS_EXE` is installed.
 
-![Dashboard schematic](docs/screenshots/dashboard_schematic.png)
+## Point it at another building
 
-![Fan operating point chart](docs/screenshots/fan_curve.png)
+1. Copy `model/acme_building.ttl` (or add a new TTL) with your equipment, zones, `ex:ofddRole`, and EnergyPlus key/variable tags where replay mapping is needed.
+2. Refresh or hand-edit `fixtures/lab_bundle.json` (`equipment_tree`, `timeseries.series`, `curves`) — or run `build_lab_bundle` / import helpers after an EnergyPlus run.
+3. Start the server with `vibe26 serve --bundle path/to/lab_bundle.json`.
+4. Adjust `topology.py` zone columns or equipment nodes if the schematic layout should change.
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `model/acme_building.ttl` | ACME Brick/Haystack model + Open-FDD roles |
+| `fixtures/lab_bundle.json` | Offline replay bundle (CI + default serve) |
+| `fixtures/acme_office_cz6a/` | EnergyPlus-derived design values and scenario CSVs |
+| `src/vibe26/` | RDF loader, sim engine, topology, API, T&B suites |
+| `static/` | CSP-safe dashboard (hub, airside, waterside, curves) |
+| `docs/screenshots/` | Captured UI reference images |
+| `scripts/build_acme_lab_bundle.py` | Rebuild `lab_bundle.json` from committed fixtures |
+
+## Screenshots (light theme)
+
+**Airside schematic**
+
+![Airside schematic — light theme](docs/screenshots/acme_airside_schematic_light.png)
+
+**Waterside schematic**
+
+![Waterside schematic — light theme](docs/screenshots/acme_waterside_schematic_light.png)

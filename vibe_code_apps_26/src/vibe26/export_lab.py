@@ -21,6 +21,23 @@ from .sizing import (
 from .timeseries_minute import minute_timestamps
 
 DEFAULT_EPW = PACKAGE_ROOT / "assets" / "weather" / "generic_tmy_slice.epw"
+ACME_BUILDING_TTL = PACKAGE_ROOT / "model" / "acme_building.ttl"
+
+
+def package_relpath(path: Path | str) -> str:
+    """Store paths relative to the package root for portable fixtures."""
+    path = Path(path)
+    if not path.is_absolute():
+        return path.as_posix()
+    try:
+        return path.resolve().relative_to(PACKAGE_ROOT.resolve()).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def resolve_package_path(path: str | Path) -> Path:
+    path = Path(path)
+    return path if path.is_absolute() else PACKAGE_ROOT / path
 
 def _read_eplus_csv(run_dir: Path) -> pd.DataFrame | None:
     csv_path = run_dir / "eplusout.csv"
@@ -228,11 +245,11 @@ def build_lab_bundle(
     return {
         "version": "1",
         "claim": "CONCEPTUAL_VAV_PROTOTYPE_V1",
-        "openfdd": {"release": "5.0.22", "roles_ref": "bbartling/open-fdd@release/5.0.22"},
+        "openfdd": {"release": "5.0.22", "roles_ref": "open-fdd@5.0.22"},
         "building": {
             "label": model.building_label,
             "floor_area_m2": model.floor_area_m2,
-            "rdf_path": str(rdf_path or PACKAGE_ROOT / "assets" / "office_generic_sample.ttl"),
+            "rdf_path": package_relpath(rdf_path or ACME_BUILDING_TTL),
         },
         "site_meta": model.site_metadata(),
         "equipment_tree": model.equipment_tree(),

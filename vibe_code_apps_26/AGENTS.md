@@ -2,7 +2,7 @@
 
 ## Mission
 
-Map RDF equipment/points → conceptual VAV EnergyPlus screen → export curves + RDF-mapped timeseries → replay dashboard + FDD rules + optional BACnet.
+Map `model/acme_building.ttl` → conceptual VAV EnergyPlus screen (optional) → `fixtures/lab_bundle.json` → replay dashboard + T&B suites + optional BACnet.
 
 ## Hard rules
 

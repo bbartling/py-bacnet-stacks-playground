@@ -3,12 +3,12 @@
   "claim": "ACME_OFFICE_CZ6A_ALFALFA_PR16",
   "openfdd": {
     "release": "5.0.22",
-    "roles_ref": "bbartling/open-fdd@release/5.0.22"
+    "roles_ref": "open-fdd@5.0.22"
   },
   "building": {
     "label": "ACME Building",
     "floor_area_m2": 3158.7,
-    "rdf_path": "/workspace/vibe_code_apps_26/assets/office_generic_sample.ttl"
+    "rdf_path": "model/acme_building.ttl"
   },
   "equipment_tree": {
     "uri": "https://example.lab/vibe26/generic-office#ACME_Building",
@@ -423,7 +423,7 @@
     "discharge_air_temp_sp_c": 12.8,
     "static_pressure_reset_enabled": true,
     "economizer_enabled": true,
-    "alfalfa_design_values": "/workspace/vibe_code_apps_26/fixtures/acme_office_cz6a/design_values.json",
+    "alfalfa_design_values": "fixtures/acme_office_cz6a/design_values.json",
     "cooling_capacity_w": 100991.66,
     "annual_hvac_kwh": {
       "annual_electricity_kwh": 19979.9663092096,
@@ -433,9 +433,10 @@
       "conditioned_floor_area_m2": 3175.0,
       "estimation_method": "energyplus_sql_facility_meter"
     },
-    "alfalfa_acme_dir": "/workspace/vibe_code_apps_26/fixtures/acme_office_cz6a",
+    "alfalfa_acme_dir": "fixtures/acme_office_cz6a",
     "alfalfa_commit": "3c3aac3",
-    "preset_id": "acme_office_cz6a"
+    "preset_id": "acme_office_cz6a",
+    "fixture_set": "acme_office_cz6a"
   },
   "curves": {
     "fans": [
@@ -895,7 +896,7 @@
         ]
       }
     ],
-    "source": "bbartling/alfalfa-energyplus-worker#16 @ 3c3aac3"
+    "source": "acme_office_cz6a fixture"
   },
   "timeseries": {
     "interval_minutes": 1,
@@ -9599,7 +9600,7 @@
         "label": "P_SupplyFanCmd",
         "unit_si": "1",
         "energyplus_zone": null,
-        "energyplus_source": "alfalfa/acme_office_cz6a PR16",
+        "energyplus_source": "acme_office_cz6a fixture",
         "values": [
           0.5,
           0.5003490647427797,
@@ -12499,7 +12500,7 @@
         "label": "P_SupplyFlow",
         "unit_si": "m\u00b3/s",
         "energyplus_zone": null,
-        "energyplus_source": "alfalfa/acme_office_cz6a PR16",
+        "energyplus_source": "acme_office_cz6a fixture",
         "values": [
           3.59674,
           3.599250990245891,
@@ -13949,7 +13950,7 @@
         "label": "P_DuctStatic",
         "unit_si": "Pa",
         "energyplus_zone": null,
-        "energyplus_source": "alfalfa/acme_office_cz6a PR16",
+        "energyplus_source": "acme_office_cz6a fixture",
         "values": [
           600.0,
           600.0,
@@ -22649,7 +22650,7 @@
         "label": "P_VavFlow_F1N",
         "unit_si": "m\u00b3/s",
         "energyplus_zone": "SPACE1-1",
-        "energyplus_source": "alfalfa/acme_office_cz6a PR16",
+        "energyplus_source": "acme_office_cz6a fixture",
         "values": [
           0.05200521701000853,
           0.05200521701000853,
@@ -24099,7 +24100,7 @@
         "label": "P_VavFlow_F1E",
         "unit_si": "m\u00b3/s",
         "energyplus_zone": "SPACE2-1",
-        "energyplus_source": "alfalfa/acme_office_cz6a PR16",
+        "energyplus_source": "acme_office_cz6a fixture",
         "values": [
           0.05124934702335002,
           0.05124934702335002,
@@ -25549,7 +25550,7 @@
         "label": "P_VavFlow_F1C",
         "unit_si": "m\u00b3/s",
         "energyplus_zone": "SPACE3-1",
-        "energyplus_source": "alfalfa/acme_office_cz6a PR16",
+        "energyplus_source": "acme_office_cz6a fixture",
         "values": [
           0.12708149271189986,
           0.12708149271189986,
@@ -26999,7 +27000,7 @@
         "label": "P_VavFlow_F2N",
         "unit_si": "m\u00b3/s",
         "energyplus_zone": "SPACE4-1",
-        "energyplus_source": "alfalfa/acme_office_cz6a PR16",
+        "energyplus_source": "acme_office_cz6a fixture",
         "values": [
           0.05150811332508898,
           0.05150811332508898,
@@ -32801,11 +32802,11 @@
       "representative_period": "2017-01-06 (1440 min)",
       "eplus_timestep_note": "Upsampled from SQL zone timesteps to 1 min for replay; regenerate IDF with 60 timesteps/hour for native 1-min output.",
       "acme_scenarios": {
-        "max_cool_csv": "/workspace/vibe_code_apps_26/fixtures/acme_office_cz6a/scenario_max_cool_1h.csv",
-        "recirc_csv": "/workspace/vibe_code_apps_26/fixtures/acme_office_cz6a/scenario_recirc_1h.csv",
-        "vav_max_flow_summary": "/workspace/vibe_code_apps_26/fixtures/acme_office_cz6a/vav_max_flow_summary.json",
+        "max_cool_csv": "fixtures/acme_office_cz6a/scenario_max_cool_1h.csv",
+        "recirc_csv": "fixtures/acme_office_cz6a/scenario_recirc_1h.csv",
+        "vav_max_flow_summary": "fixtures/acme_office_cz6a/vav_max_flow_summary.json",
         "max_cool_hour": 14,
-        "alfalfa_commit": "3c3aac3"
+        "fixture_set": "acme_office_cz6a"
       }
     }
   },

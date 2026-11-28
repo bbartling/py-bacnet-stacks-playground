@@ -1,3 +1,5 @@
+# ACME Building — Brick + Project Haystack markers with ex:ofddRole (Open-FDD 5.0.22).
+# Where 223P individuals are not yet exported, Haystack-style tags carry the same role ids.
 @prefix ex: <https://example.lab/vibe26/generic-office#> .
 @prefix brick: <https://brickschema.org/schema/Brick#> .
 @prefix ref: <https://brickschema.org/schema/Brick/ref#> .

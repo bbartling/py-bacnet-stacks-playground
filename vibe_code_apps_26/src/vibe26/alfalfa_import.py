@@ -10,7 +10,14 @@ from typing import Any
 
 import numpy as np
 
-from .export_lab import _hw_pump_curve_placeholder, build_lab_bundle, write_lab_bundle
+from .export_lab import (
+    ACME_BUILDING_TTL,
+    _hw_pump_curve_placeholder,
+    build_lab_bundle,
+    package_relpath,
+    resolve_package_path,
+    write_lab_bundle,
+)
 from .openfdd_roles import ROLE_UNITS_SI
 from .rdf_model import PACKAGE_ROOT, RdfModel, load_rdf
 from .sim_engine import DEFAULT_ZONE_MODULATORS
@@ -359,7 +366,7 @@ def build_curves_from_alfalfa(model: RdfModel, design_path: Path = DEFAULT_DESIG
             }
         ],
         "pumps": [_pump_curve_from_design(model, design_path)],
-        "source": "bbartling/alfalfa-energyplus-worker#16 @ 3c3aac3",
+        "source": "acme_office_cz6a fixture",
     }
 
 
@@ -413,7 +420,7 @@ def build_lab_bundle_from_alfalfa(
     design = json.loads(design_path.read_text(encoding="utf-8"))
     ahu1 = next((a for a in design.get("ahus", []) if a.get("id") == "ahu-1"), {})
     bundle["claim"] = "ALFALFA_GENERIC_OFFICE_VAV_PR16"
-    bundle["openfdd"] = {"release": "5.0.22", "roles_ref": "bbartling/open-fdd@release/5.0.22"}
+    bundle["openfdd"] = {"release": "5.0.22", "roles_ref": "open-fdd@5.0.22"}
     bundle["timeseries"] = extract_timeseries_from_run(
         run_dir, model, minutes=fixture_minutes, day_start=fixture_day, day_end=fixture_day
     )
@@ -479,7 +486,8 @@ def apply_acme_scenarios_to_timeseries(
     scenario_hour: int = MAX_COOL_SCENARIO_HOUR,
 ) -> None:
     """Overlay Alfalfa functional-test hour on the committed 1440-min replay."""
-    design_path = Path(bundle.get("design_values", {}).get("alfalfa_design_values", DEFAULT_DESIGN))
+    raw_design = bundle.get("design_values", {}).get("alfalfa_design_values", DEFAULT_DESIGN)
+    design_path = resolve_package_path(raw_design)
     design = json.loads(design_path.read_text(encoding="utf-8"))
     design_flow = _quantity_val(
         (next((a for a in design.get("ahus", []) if a.get("id") == "rtu-1"), {}) or {}).get(
@@ -535,7 +543,7 @@ def apply_acme_scenarios_to_timeseries(
                 s["values"] = cur
             else:
                 s["values"] = values[:horizon]
-            s["energyplus_source"] = "alfalfa/acme_office_cz6a PR16"
+            s["energyplus_source"] = "acme_office_cz6a fixture"
             return
 
     patch("discharge_air_volume_flow_rate", base_supply)
@@ -575,11 +583,11 @@ def apply_acme_scenarios_to_timeseries(
         patch_hour_block("return_air_temperature", recirc_rat, recirc_hour)
 
     ts.setdefault("source", {})["acme_scenarios"] = {
-        "max_cool_csv": str(max_cool_csv),
-        "recirc_csv": str(recirc_csv),
-        "vav_max_flow_summary": str(summary_path),
+        "max_cool_csv": package_relpath(max_cool_csv),
+        "recirc_csv": package_relpath(recirc_csv),
+        "vav_max_flow_summary": package_relpath(summary_path),
         "max_cool_hour": scenario_hour,
-        "alfalfa_commit": "3c3aac3",
+        "fixture_set": "acme_office_cz6a",
     }
 
 
@@ -593,19 +601,28 @@ def build_lab_bundle_from_acme_fixtures(
     """Refresh lab_bundle from committed replay + ACME design_values and scenario CSVs."""
     from .export_lab import load_lab_bundle
 
+    rdf_path = rdf_path or ACME_BUILDING_TTL
     model = load_rdf(rdf_path)
     seed = load_lab_bundle(dest_bundle or (FIXTURES / "lab_bundle.json"))
     design = json.loads(design_path.read_text(encoding="utf-8"))
     ahu = next((a for a in design.get("ahus", []) if a.get("id") == "rtu-1"), {})
 
     seed["claim"] = "ACME_OFFICE_CZ6A_ALFALFA_PR16"
-    seed["openfdd"] = {"release": "5.0.22", "roles_ref": "bbartling/open-fdd@release/5.0.22"}
+    seed["openfdd"] = {"release": "5.0.22", "roles_ref": "open-fdd@5.0.22"}
+    seed.setdefault("building", {})
+    seed["building"].update(
+        {
+            "label": model.building_label,
+            "floor_area_m2": model.floor_area_m2,
+            "rdf_path": package_relpath(rdf_path),
+        }
+    )
     seed["curves"] = build_curves_from_alfalfa(model, design_path)
     seed["design_values"] = {
         **seed.get("design_values", {}),
-        "alfalfa_design_values": str(design_path),
-        "alfalfa_acme_dir": str(acme_dir),
-        "alfalfa_commit": "3c3aac3",
+        "alfalfa_design_values": package_relpath(design_path),
+        "alfalfa_acme_dir": package_relpath(acme_dir),
+        "fixture_set": "acme_office_cz6a",
         "preset_id": design.get("preset_id", "acme_office_cz6a"),
         "ahu_supply_fan_design_m3s": _quantity_val(ahu.get("design_supply_airflow_m3_s"), 7.19348),
         "cooling_capacity_w": _quantity_val(ahu.get("cooling_capacity_w"), 101_000.0),
