@@ -85,10 +85,6 @@ def build_curves(inv: dict[str, Any], model: RdfModel) -> dict[str, Any]:
                 "name": "SUPPLY FAN 1",
                 "design": design,
                 **curves,
-                "system_curve": [
-                    {"flow_m3s": flow * r, "pressure_pa": pressure * (0.55 + 0.45 * r * r)}
-                    for r in np.linspace(0.4, 1.05, 11)
-                ],
             }
         ],
         "pumps": [_hw_pump_curve_placeholder(model, design_flow=0.0118, design_head_pa=128_000, design_power_w=850)],
@@ -104,8 +100,6 @@ def _hw_pump_curve_placeholder(
     provenance: str = "EnergyPlus default (autosized placeholder)",
 ) -> dict[str, Any]:
     curves = affinity_pump_curves(design_flow, design_head_pa, design_power_w)
-    import numpy as np
-
     pump_uri = next(
         (u for u, e in model.equipment.items() if e.brick_type == "Pump"),
         model.building_uri,
@@ -120,10 +114,6 @@ def _hw_pump_curve_placeholder(
             "design_power_w": design_power_w,
         },
         **curves,
-        "system_curve": [
-            {"flow_m3s": design_flow * r, "head_pa": design_head_pa * (0.5 + 0.5 * r * r)}
-            for r in np.linspace(0.35, 1.05, 11)
-        ],
     }
 
 

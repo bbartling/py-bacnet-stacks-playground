@@ -13,7 +13,8 @@ import numpy as np
 from .export_lab import _hw_pump_curve_placeholder, build_lab_bundle, write_lab_bundle
 from .openfdd_roles import ROLE_UNITS_SI
 from .rdf_model import PACKAGE_ROOT, RdfModel, load_rdf
-from .sizing import affinity_fan_curves
+from .sim_engine import DEFAULT_ZONE_MODULATORS
+from .sizing import affinity_fan_curves, affinity_pump_curves, curve_is_falling_with_flow
 from .timeseries_minute import epw_hourly_to_minutes, minute_timestamps, upsample_linear
 
 FIXTURES = PACKAGE_ROOT / "fixtures"
@@ -123,13 +124,18 @@ def _fan_curve_from_design(design_path: Path) -> tuple[float, float, float, list
         design_p = float((curve_pts[-1].get("pressure_pa") or {}).get("value") or design_p)
         design_w = float((curve_pts[-1].get("power_w") or {}).get("value") or design_w)
     affinity = affinity_fan_curves(flow, design_p, design_w)
-    flow_vs_pressure = [
-        {
-            "flow_m3s": float((pt.get("flow_m3_s") or {}).get("value") or r * flow),
-            "pressure_pa": float((pt.get("pressure_pa") or {}).get("value") or design_p * r * r),
-        }
-        for pt, r in zip(curve_pts, np.linspace(0.1, 1.0, max(len(curve_pts), 1)))
-    ] or affinity.get("flow_vs_pressure", [])
+    flow_vs_pressure: list[dict[str, float]] = []
+    if curve_pts:
+        for pt in curve_pts:
+            q = float((pt.get("flow_m3_s") or {}).get("value") or 0.0)
+            p = float((pt.get("pressure_pa") or {}).get("value") or 0.0)
+            if q > 0 or p > 0:
+                flow_vs_pressure.append({"flow_m3s": q, "pressure_pa": p})
+        flow_vs_pressure.sort(key=lambda row: row["flow_m3s"])
+        if not curve_is_falling_with_flow(flow_vs_pressure, "pressure_pa"):
+            flow_vs_pressure = affinity["flow_vs_pressure"]
+    else:
+        flow_vs_pressure = affinity["flow_vs_pressure"]
     return flow, design_p, design_w, flow_vs_pressure
 
 
@@ -280,19 +286,23 @@ def build_curves_from_alfalfa(model: RdfModel, design_path: Path = DEFAULT_DESIG
     flow, design_p, design_w, flow_vs_pressure = _fan_curve_from_design(design_path)
     affinity = affinity_fan_curves(flow, design_p, design_w)
     ahu_uri = next((u for u, e in model.equipment.items() if e.brick_type == "RoofTop_AHU"), model.building_uri)
+    if not flow_vs_pressure:
+        flow_vs_pressure = affinity["flow_vs_pressure"]
     return {
         "fans": [
             {
                 "rdf_equipment": ahu_uri,
                 "name": "AHU-1 PackagedVAV Supply Fan",
+                "provenance": "EnergyPlus",
                 "design": {
                     "design_flow_m3s": flow,
                     "design_pressure_pa": design_p,
                     "design_power_w": design_w,
                 },
-                "flow_vs_pressure": flow_vs_pressure or affinity["flow_vs_pressure"],
+                "flow_vs_pressure": flow_vs_pressure,
                 "flow_vs_power": affinity.get("flow_vs_power", []),
                 "system_curve": affinity.get("system_curve", []),
+                "vfd_speed_curves": affinity.get("vfd_speed_curves", []),
             }
         ],
         "pumps": [_pump_curve_from_design(model, design_path)],
@@ -303,25 +313,42 @@ def build_curves_from_alfalfa(model: RdfModel, design_path: Path = DEFAULT_DESIG
 def _pump_curve_from_design(model: RdfModel, design_path: Path) -> dict[str, Any]:
     doc = json.loads(design_path.read_text(encoding="utf-8"))
     pumps = doc.get("pumps") or []
-    if pumps:
-        p0 = pumps[0]
-        flow = float((p0.get("design_flow_m3_s") or {}).get("value") or 0.0118)
-        head = float((p0.get("design_head_pa") or {}).get("value") or 128_000)
-        power = float((p0.get("design_power_w") or {}).get("value") or 850)
+    if not pumps:
         return _hw_pump_curve_placeholder(
             model,
-            design_flow=flow,
-            design_head_pa=head,
-            design_power_w=power,
-            provenance="bbartling/alfalfa-energyplus-worker#16",
+            design_flow=0.0118,
+            design_head_pa=128_000,
+            design_power_w=850,
+            provenance="EnergyPlus default (autosized placeholder)",
         )
-    return _hw_pump_curve_placeholder(
+    p0 = pumps[0]
+    flow = float((p0.get("design_flow_m3_s") or {}).get("value") or 0.0118)
+    head = float((p0.get("design_head_pa") or {}).get("value") or 128_000)
+    power = float((p0.get("design_power_w") or {}).get("value") or 850)
+    pump_meta = next((p for p in (doc.get("curves") or {}).get("pumps", []) if p.get("pump_id")), None)
+    curve_pts = (pump_meta or p0).get("curve_points") or []
+    affinity = affinity_pump_curves(flow, head, power)
+    flow_vs_head = affinity["flow_vs_head"]
+    if curve_pts:
+        parsed: list[dict[str, float]] = []
+        for pt in curve_pts:
+            q = float((pt.get("flow_m3_s") or {}).get("value") or 0.0)
+            h = float((pt.get("head_pa") or pt.get("pressure_pa") or {}).get("value") or 0.0)
+            if q >= 0 and h > 0:
+                parsed.append({"flow_m3s": q, "head_pa": h})
+        parsed.sort(key=lambda row: row["flow_m3s"])
+        if curve_is_falling_with_flow(parsed, "head_pa"):
+            flow_vs_head = parsed
+    base = _hw_pump_curve_placeholder(
         model,
-        design_flow=0.0118,
-        design_head_pa=128_000,
-        design_power_w=850,
-        provenance="EnergyPlus default (autosized placeholder)",
+        design_flow=flow,
+        design_head_pa=head,
+        design_power_w=power,
+        provenance="EnergyPlus",
     )
+    base["flow_vs_head"] = flow_vs_head
+    base["system_curve"] = affinity["system_curve"]
+    return base
 
 
 def build_lab_bundle_from_alfalfa(
@@ -354,6 +381,7 @@ def build_lab_bundle_from_alfalfa(
     perf = design.get("performance") or {}
     bundle["design_values"]["annual_hvac_kwh"] = perf
     bundle["sizing_inventory"]["status"] = "ALFALFA_EPLUS_24_2"
+    bundle["zone_modulators"] = dict(DEFAULT_ZONE_MODULATORS)
     return bundle
 
 

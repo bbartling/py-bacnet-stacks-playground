@@ -140,10 +140,10 @@
     if (node.type === "VAV_Box") {
       const zpt = (node.points || []).find((p) => p.role === "zone_air_temperature");
       const zn = (zpt && zpt.energyplus_zone) || node.energyplus_zone;
-      const key = zn || node.uri;
-      if (zn && !seen.has(key)) {
+      const key = node.uri || `${node.label}:${zn || ""}`;
+      if (!seen.has(key)) {
         seen.add(key);
-        out.push({ label: node.label, zone: zn });
+        out.push({ label: node.label, zone: zn, uri: node.uri });
       }
     }
     (node.children || []).forEach((ch) => collectVavFromTree(ch, out, seen));
@@ -174,27 +174,131 @@
     const design = (state.fan_curve && state.fan_curve.design) || {};
     const designFlow = design.design_flow_m3s || 0.45;
     zones.forEach(({ label, zone: zn }) => {
+      if (!zn) return;
       const tile = document.createElement("div");
-      const zt = pts["zone:" + zn] ?? pts["zone_air_temperature@" + zn] ?? pts.zone_air_temperature;
-      const flow = pts["discharge_air_volume_flow_rate@" + zn] ?? pts["vav_flow:" + zn] ?? pts.discharge_air_volume_flow_rate ?? 0;
-      const pct = Math.min(100, (flow / designFlow) * 100);
+      const zt = pts["zone:" + zn] ?? pts["zone_air_temperature@" + zn];
+      const flow = pts["discharge_air_volume_flow_rate@" + zn] ?? pts["vav_flow:" + zn];
+      const pct = flow == null ? 0 : Math.min(100, (flow / designFlow) * 100);
       let cls = "vav-tile";
-      if (zt > 24.5) cls += " warn";
+      if (zt != null && zt > 24.5) cls += " warn";
       if ((state.faults_active || []).includes("vav_damper_stuck")) cls += " bad";
       tile.className = cls;
-      tile.innerHTML = `<div>${label}</div><div class="val">${fmtTemp(zt)}</div><div class="mono">${fmtFlow(flow)}</div><div class="vav-bar"><i style="width:${pct.toFixed(0)}%"></i></div>`;
+      const ztTxt = zt == null ? "—" : (zt.toFixed(2) + " °C");
+      const flowTxt = flow == null ? "—" : (flow.toFixed(3) + " m³/s");
+      tile.innerHTML = `<div>${label}</div><div class="val">${ztTxt}</div><div class="mono">${flowTxt}</div><div class="vav-bar"><i style="width:${flow == null ? 0 : pct.toFixed(0)}%"></i></div>`;
       grid.appendChild(tile);
     });
   }
 
-  function curveScale(ctx, w, h, xs, ys, pad) {
+  function curveScale(w, h, xs, ys, pad) {
     const xmin = Math.min(...xs);
     const xmax = Math.max(...xs);
     const ymin = Math.min(...ys);
     const ymax = Math.max(...ys);
-    const sx = (x) => pad + ((x - xmin) / (xmax - xmin || 1)) * (w - 2 * pad);
-    const sy = (y) => h - pad - ((y - ymin) / (ymax - ymin || 1)) * (h - 2 * pad);
-    return { sx, sy };
+    const sx = (x) => pad.left + ((x - xmin) / (xmax - xmin || 1)) * (w - pad.left - pad.right);
+    const sy = (y) => h - pad.bottom - ((y - ymin) / (ymax - ymin || 1)) * (h - pad.top - pad.bottom);
+    return { sx, sy, xmin, xmax, ymin, ymax };
+  }
+
+  function niceTicks(min, max, count) {
+    const span = max - min || 1;
+    const step = Math.pow(10, Math.floor(Math.log10(span / count)));
+    const err = (span / count) / step;
+    const mult = err >= 7.5 ? 10 : err >= 3.5 ? 5 : err >= 1.5 ? 2 : 1;
+    const tick = step * mult;
+    const start = Math.ceil(min / tick) * tick;
+    const out = [];
+    for (let v = start; v <= max + tick * 0.01; v += tick) out.push(v);
+    return { ticks: out, tick };
+  }
+
+  function formatTickY(y, yKey) {
+    if (yKey === "head_pa") return y >= 10000 ? (y / 1000).toFixed(0) + " kPa" : y.toFixed(0) + " Pa";
+    if (y >= 1000) return (y / 1000).toFixed(1) + " kPa";
+    return y.toFixed(0) + " Pa";
+  }
+
+  function drawCurveAxes(ctx, w, h, pad, scale, yKey, yLabel) {
+    const { sx, sy, xmin, xmax, ymin, ymax } = scale;
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 1;
+    const x0 = sx(xmin);
+    const y0 = sy(ymin);
+    const x1 = sx(xmax);
+    const y1 = sy(ymax);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "10px ui-sans-serif, system-ui";
+    ctx.fillText("Flow (m³/s)", x1 - 72, y0 + 14);
+    ctx.save();
+    ctx.translate(12, (y1 + y0) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText(yLabel, -yLabel.length * 3, 0);
+    ctx.restore();
+    const xt = niceTicks(xmin, xmax, 5);
+    xt.ticks.forEach((v) => {
+      const x = sx(v);
+      ctx.strokeStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.moveTo(x, y0);
+      ctx.lineTo(x, y0 + 4);
+      ctx.stroke();
+      ctx.fillStyle = "#64748b";
+      ctx.fillText(v.toFixed(3), x - 12, y0 + 14);
+    });
+    const yt = niceTicks(ymin, ymax, 4);
+    yt.ticks.forEach((v) => {
+      const y = sy(v);
+      ctx.strokeStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.moveTo(x0 - 4, y);
+      ctx.lineTo(x0, y);
+      ctx.stroke();
+      ctx.fillStyle = "#64748b";
+      ctx.fillText(formatTickY(v, yKey), x0 - 46, y + 3);
+    });
+  }
+
+  function strokeCurve(ctx, scale, series, yKey, style) {
+    if (!series.length) return;
+    ctx.strokeStyle = style.color;
+    ctx.lineWidth = style.width || 1.5;
+    ctx.setLineDash(style.dash || []);
+    ctx.beginPath();
+    series.forEach((p, i) => {
+      const x = scale.sx(p.flow_m3s);
+      const y = scale.sy(p[yKey]);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function drawCurveLegend(ctx, w, pad, items) {
+    let x = pad.left;
+    const y = 12;
+    ctx.font = "10px ui-sans-serif, system-ui";
+    items.forEach((item) => {
+      ctx.strokeStyle = item.color;
+      ctx.lineWidth = 2;
+      ctx.setLineDash(item.dash || []);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 16, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillText(item.label, x + 20, y + 4);
+      x += ctx.measureText(item.label).width + 44;
+      if (x > w - 120) {
+        x = pad.left;
+      }
+    });
   }
 
   function drawFanCurve() {
@@ -204,45 +308,48 @@
     const fan = state.fan_curve || {};
     const pts = fan.flow_vs_pressure || [];
     const sys = fan.system_curve || [];
+    const vfd = fan.vfd_speed_curves || [];
     const w = canvas.width;
     const h = canvas.height;
-    const pad = 22;
+    const pad = { left: 52, right: 16, top: 28, bottom: 36 };
     ctx.clearRect(0, 0, w, h);
     const src = $("fan-curve-src");
-    if (src) src.textContent = fan.provenance || fan.source || "";
+    if (src) src.textContent = fan.provenance || fan.source || "EnergyPlus";
     if (!pts.length) return;
+    const extra = vfd.flatMap((fam) => (fam.flow_vs_pressure || []).map((p) => p.pressure_pa));
     const allX = pts.map((p) => p.flow_m3s).concat(sys.map((p) => p.flow_m3s));
-    const allY = pts.map((p) => p.pressure_pa).concat(sys.map((p) => p.pressure_pa));
-    const { sx, sy } = curveScale(ctx, w, h, allX, allY, pad);
-    if (sys.length) {
-      ctx.strokeStyle = "#64748b";
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      sys.forEach((p, i) => {
-        const x = sx(p.flow_m3s);
-        const y = sy(p.pressure_pa);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+    const allY = pts.map((p) => p.pressure_pa).concat(sys.map((p) => p.pressure_pa), extra);
+    const scale = curveScale(w, h, allX, allY, pad);
+    drawCurveAxes(ctx, w, h, pad, scale, "pressure_pa", "ΔP (Pa)");
+    vfd.forEach((fam) => {
+      if ((fam.speed_ratio || 1) >= 0.99) return;
+      strokeCurve(ctx, scale, fam.flow_vs_pressure || [], "pressure_pa", {
+        color: "rgba(56, 189, 248, 0.35)",
+        width: 1,
+        dash: [2, 3],
       });
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    ctx.strokeStyle = "#38bdf8";
-    ctx.beginPath();
-    pts.forEach((p, i) => {
-      const x = sx(p.flow_m3s);
-      const y = sy(p.pressure_pa);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
     });
-    ctx.stroke();
+    strokeCurve(ctx, scale, sys, "pressure_pa", { color: "#64748b", width: 1.5, dash: [5, 4] });
+    strokeCurve(ctx, scale, pts, "pressure_pa", { color: "#38bdf8", width: 2 });
     const fop = state.fan_operating_point || {};
-    const flow = fop.flow_m3s ?? state.points.discharge_air_volume_flow_rate ?? 0;
-    const press = fop.pressure_pa ?? state.points.discharge_air_static_pressure ?? 0;
-    ctx.fillStyle = "#fbbf24";
-    ctx.beginPath();
-    ctx.arc(sx(flow), sy(press), 5, 0, Math.PI * 2);
-    ctx.fill();
+    const flow = fop.flow_m3s ?? state.points?.discharge_air_volume_flow_rate;
+    const press = fop.pressure_pa ?? state.points?.discharge_air_static_pressure_sensed ?? state.points?.discharge_air_static_pressure;
+    if (flow != null && press != null) {
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(scale.sx(flow), scale.sy(press), 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    const legend = [
+      { label: "Fan (100% speed)", color: "#38bdf8" },
+      { label: "System", color: "#64748b", dash: [5, 4] },
+    ];
+    if (vfd.length) legend.push({ label: "VFD 60–80%", color: "rgba(56,189,248,0.6)", dash: [2, 3] });
+    legend.push({ label: "Operating point", color: "#fbbf24" });
+    drawCurveLegend(ctx, w, pad, legend);
   }
 
   function drawPumpCurve() {
@@ -254,46 +361,34 @@
     const sys = pump.system_curve || [];
     const w = canvas.width;
     const h = canvas.height;
-    const pad = 22;
+    const pad = { left: 52, right: 16, top: 28, bottom: 36 };
     ctx.clearRect(0, 0, w, h);
     const src = $("pump-curve-src");
     if (src) src.textContent = pump.provenance || "EnergyPlus default (autosized placeholder)";
     if (!pts.length) return;
     const allX = pts.map((p) => p.flow_m3s).concat(sys.map((p) => p.flow_m3s));
     const allY = pts.map((p) => p.head_pa).concat(sys.map((p) => p.head_pa));
-    const { sx, sy } = curveScale(ctx, w, h, allX, allY, pad);
-    if (sys.length) {
-      ctx.strokeStyle = "#64748b";
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      sys.forEach((p, i) => {
-        const x = sx(p.flow_m3s);
-        const y = sy(p.head_pa);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    ctx.strokeStyle = "#f472b6";
-    ctx.beginPath();
-    pts.forEach((p, i) => {
-      const x = sx(p.flow_m3s);
-      const y = sy(p.head_pa);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
+    const scale = curveScale(w, h, allX, allY, pad);
+    drawCurveAxes(ctx, w, h, pad, scale, "head_pa", "Head (Pa / kPa)");
+    strokeCurve(ctx, scale, sys, "head_pa", { color: "#64748b", width: 1.5, dash: [5, 4] });
+    strokeCurve(ctx, scale, pts, "head_pa", { color: "#f472b6", width: 2 });
     const pop = state.pump_operating_point || {};
-    const flow = pop.flow_m3s ?? (state.points.hw_loop_flow_m3s || 0);
-    const designHead = (pump.design && pump.design.design_head_pa) || 0;
-    const head = pop.head_pa ?? designHead * (pop.pump_command || 0.5) ** 2;
-    if (head > 0) {
+    const flow = pop.flow_m3s ?? state.points?.hw_loop_flow_m3s;
+    const head = pop.head_pa;
+    if (flow != null && head != null && head > 0) {
       ctx.fillStyle = "#fbbf24";
       ctx.beginPath();
-      ctx.arc(sx(flow), sy(head), 5, 0, Math.PI * 2);
+      ctx.arc(scale.sx(flow), scale.sy(head), 5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1;
+      ctx.stroke();
     }
+    drawCurveLegend(ctx, w, pad, [
+      { label: "Pump", color: "#f472b6" },
+      { label: "System Hₛ+kQ²", color: "#64748b", dash: [5, 4] },
+      { label: "Operating point", color: "#fbbf24" },
+    ]);
   }
 
   function drawTrends() {
@@ -304,22 +399,29 @@
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
     const lanes = [
-      { key: "dat", color: "#fbbf24" },
-      { key: "sap", color: "#38bdf8" },
-      { key: "flow", color: "#2dd4bf" },
-      { key: "zone", color: "#4ade80" },
+      { key: "dat", color: "#fbbf24", label: "DAT (°C)" },
+      { key: "sap", color: "#38bdf8", label: "SAP (Pa)" },
+      { key: "flow", color: "#2dd4bf", label: "Supply flow (m³/s)" },
+      { key: "zone", color: "#4ade80", label: "Zone T (°C)" },
     ];
+    const leg = $("trend-legend");
+    if (leg) leg.textContent = lanes.map((l) => l.label).join(" · ");
     lanes.forEach((lane, li) => {
       const data = history[lane.key];
       if (!data.length) return;
-      const y0 = (h / 4) * li + 8;
-      const y1 = y0 + h / 4 - 16;
+      const y0 = (h / 4) * li + 10;
+      const y1 = y0 + h / 4 - 18;
       const min = Math.min(...data);
       const max = Math.max(...data);
+      ctx.fillStyle = lane.color;
+      ctx.font = "10px ui-monospace, monospace";
+      ctx.fillText(lane.label, 6, y0 + 10);
+      ctx.fillStyle = "#64748b";
+      ctx.fillText(`${min.toFixed(1)}–${max.toFixed(1)}`, 6, y1 + 10);
       ctx.strokeStyle = lane.color;
       ctx.beginPath();
       data.forEach((v, i) => {
-        const x = 20 + (i / (data.length - 1 || 1)) * (w - 40);
+        const x = 108 + (i / (data.length - 1 || 1)) * (w - 124);
         const y = y1 - ((v - min) / (max - min || 1)) * (y1 - y0);
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);

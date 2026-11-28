@@ -104,14 +104,18 @@
         <div class="chart-grid curves-2" id="curves-panel">
           <div class="curve-card" id="fan-curve-card">
             <h3>Fan — ΔP vs flow <span id="fan-curve-src" class="mono curve-src"></span></h3>
-            <canvas id="chart-fan" class="trend" width="420" height="140"></canvas>
+            <canvas id="chart-fan" class="trend" width="420" height="200"></canvas>
           </div>
           <div class="curve-card" id="pump-curve-card">
             <h3>HW pump — head vs flow <span id="pump-curve-src" class="mono curve-src"></span></h3>
-            <canvas id="chart-pump" class="trend" width="420" height="140"></canvas>
+            <canvas id="chart-pump" class="trend" width="420" height="200"></canvas>
           </div>
         </div>
-        <div class="chart-grid"><canvas id="chart-trends" class="trend wide" width="860" height="100"></canvas></div>
+        <div class="chart-grid trend-strip">
+          <h3 class="trend-title">Live replay trace</h3>
+          <div id="trend-legend" class="trend-legend mono"></div>
+          <canvas id="chart-trends" class="trend wide" width="860" height="120"></canvas>
+        </div>
       </div>
       <div class="card">
         <h3>Details</h3>

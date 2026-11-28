@@ -113,26 +113,160 @@ def fan_design_from_inventory(inv: Mapping[str, Any], fan_name: str) -> dict[str
     }
 
 
+def equipment_curve_falling(
+    design_flow_m3s: float,
+    design_y: float,
+    *,
+    y_field: str,
+    shutoff_ratio: float = 1.18,
+    runout_ratio: float = 0.28,
+    q_max_ratio: float = 1.12,
+    points: int = 12,
+) -> list[dict[str, float]]:
+    """Pump/fan performance: head or ΔP falls as flow increases toward runout."""
+    import numpy as np
+
+    q_max = design_flow_m3s * q_max_ratio
+    h0 = design_y * shutoff_ratio
+    h_design = design_y
+    a = (h0 - h_design) / (design_flow_m3s**2) if design_flow_m3s else 0.0
+    flows = np.linspace(0.0, q_max, points)
+    out: list[dict[str, float]] = []
+    for q in flows:
+        if q <= 0:
+            y = h0
+        else:
+            y = max(design_y * runout_ratio, h0 - a * q * q)
+        out.append({"flow_m3s": float(q), y_field: float(y)})
+    return out
+
+
+def quadratic_system_curve(
+    design_flow_m3s: float,
+    design_y: float,
+    *,
+    y_field: str,
+    static_fraction: float = 0.38,
+    q_max_ratio: float = 1.12,
+    points: int = 12,
+) -> list[dict[str, float]]:
+    """System curve H = H_static + k·Q² (or P_static + k·Q²)."""
+    import numpy as np
+
+    q_max = design_flow_m3s * q_max_ratio
+    y_static = design_y * static_fraction
+    k = (design_y - y_static) / (design_flow_m3s**2) if design_flow_m3s else 0.0
+    flows = np.linspace(0.0, q_max, points)
+    return [{"flow_m3s": float(q), y_field: float(y_static + k * q * q)} for q in flows]
+
+
+def flow_vs_power_from_curve(
+    flow_curve: list[dict[str, float]],
+    design_power_w: float,
+    *,
+    y_key: str,
+) -> list[dict[str, float]]:
+    """Approximate shaft power ~ Q·Δp (scaled to design W at design point)."""
+    if not flow_curve:
+        return []
+    design_q = max(p["flow_m3s"] for p in flow_curve)
+    design_y = 0.0
+    for p in flow_curve:
+        if abs(p["flow_m3s"] - design_q) < 1e-9:
+            design_y = p[y_key]
+            break
+    if design_y <= 0 or design_q <= 0:
+        return [{"flow_m3s": p["flow_m3s"], "power_w": design_power_w} for p in flow_curve]
+    scale = design_power_w / (design_q * design_y)
+    return [
+        {"flow_m3s": p["flow_m3s"], "power_w": float(max(0.0, scale * p["flow_m3s"] * p[y_key]))}
+        for p in flow_curve
+    ]
+
+
+def fan_vfd_speed_families(
+    base_flow_vs_pressure: list[dict[str, float]],
+    *,
+    speeds: tuple[float, ...] = (0.6, 0.8, 1.0),
+) -> list[dict[str, Any]]:
+    """Affinity-scaled fan curves at reduced VFD speed (Q∝N, ΔP∝N²)."""
+    families: list[dict[str, Any]] = []
+    for n in speeds:
+        pts = [
+            {
+                "flow_m3s": float(p["flow_m3s"] * n),
+                "pressure_pa": float(p["pressure_pa"] * n * n),
+            }
+            for p in base_flow_vs_pressure
+        ]
+        families.append({"speed_ratio": float(n), "flow_vs_pressure": pts})
+    return families
+
+
+def curve_is_falling_with_flow(curve: list[dict[str, float]], y_key: str) -> bool:
+    if len(curve) < 2:
+        return False
+    ordered = sorted(curve, key=lambda p: p["flow_m3s"])
+    ys = [p[y_key] for p in ordered]
+    return ys[0] >= ys[-1] and (ys[0] - ys[-1]) > max(1.0, ys[0] * 0.05)
+
+
+def intersect_curves(
+    equipment: list[dict[str, float]],
+    system: list[dict[str, float]],
+    *,
+    y_key: str,
+) -> dict[str, float] | None:
+    """Operating point where equipment and system ΔP/head meet (grid search + linear interp)."""
+    import numpy as np
+
+    if not equipment or not system:
+        return None
+    eq = sorted(equipment, key=lambda p: p["flow_m3s"])
+    sy = sorted(system, key=lambda p: p["flow_m3s"])
+    eq_x = np.array([p["flow_m3s"] for p in eq])
+    eq_y = np.array([p[y_key] for p in eq])
+    sy_y = np.interp(eq_x, [p["flow_m3s"] for p in sy], [p[y_key] for p in sy])
+    diff = eq_y - sy_y
+    for i in range(len(diff) - 1):
+        if diff[i] == 0:
+            return {"flow_m3s": float(eq_x[i]), y_key: float(eq_y[i])}
+        if diff[i] * diff[i + 1] < 0:
+            t = abs(diff[i]) / (abs(diff[i]) + abs(diff[i + 1]))
+            q = float(eq_x[i] + t * (eq_x[i + 1] - eq_x[i]))
+            y = float(np.interp(q, eq_x, eq_y))
+            return {"flow_m3s": q, y_key: y}
+    # Nearest crossing if numeric noise
+    j = int(np.argmin(np.abs(diff)))
+    return {"flow_m3s": float(eq_x[j]), y_key: float(eq_y[j])}
+
+
 def affinity_pump_curves(
     design_flow_m3s: float,
     design_head_pa: float,
     design_power_w: float,
     *,
-    points: int = 11,
+    points: int = 12,
 ) -> dict[str, list[dict[str, float]]]:
-    """Synthetic HW pump curves (head vs flow) from design point."""
-    import numpy as np
-
-    ratios = np.linspace(0.35, 1.05, points)
-    flow_vs_head: list[dict[str, float]] = []
-    flow_vs_power: list[dict[str, float]] = []
-    for r in ratios:
-        flow = design_flow_m3s * r
-        head = design_head_pa * (r**2)
-        power = design_power_w * (r**3)
-        flow_vs_head.append({"flow_m3s": float(flow), "head_pa": float(head)})
-        flow_vs_power.append({"flow_m3s": float(flow), "power_w": float(power)})
-    return {"flow_vs_head": flow_vs_head, "flow_vs_power": flow_vs_power}
+    """HW pump: falling head curve, rising system curve, power vs flow."""
+    flow_vs_head = equipment_curve_falling(
+        design_flow_m3s,
+        design_head_pa,
+        y_field="head_pa",
+        points=points,
+    )
+    flow_vs_power = flow_vs_power_from_curve(flow_vs_head, design_power_w, y_key="head_pa")
+    system_curve = quadratic_system_curve(
+        design_flow_m3s,
+        design_head_pa,
+        y_field="head_pa",
+        points=points,
+    )
+    return {
+        "flow_vs_head": flow_vs_head,
+        "flow_vs_power": flow_vs_power,
+        "system_curve": system_curve,
+    }
 
 
 def affinity_fan_curves(
@@ -140,21 +274,31 @@ def affinity_fan_curves(
     design_pressure_pa: float,
     design_power_w: float,
     *,
-    points: int = 11,
+    points: int = 12,
 ) -> dict[str, list[dict[str, float]]]:
-    """Synthetic fan curves from design point using affinity laws."""
-    import numpy as np
-
-    ratios = np.linspace(0.4, 1.05, points)
-    flow_vs_pressure: list[dict[str, float]] = []
-    flow_vs_power: list[dict[str, float]] = []
-    for r in ratios:
-        flow = design_flow_m3s * r
-        pressure = design_pressure_pa * (r**2)
-        power = design_power_w * (r**3)
-        flow_vs_pressure.append({"flow_m3s": float(flow), "pressure_pa": float(pressure)})
-        flow_vs_power.append({"flow_m3s": float(flow), "power_w": float(power)})
-    return {"flow_vs_pressure": flow_vs_pressure, "flow_vs_power": flow_vs_power}
+    """Supply fan: falling ΔP curve, rising duct system curve, optional VFD families."""
+    flow_vs_pressure = equipment_curve_falling(
+        design_flow_m3s,
+        design_pressure_pa,
+        y_field="pressure_pa",
+        shutoff_ratio=1.22,
+        runout_ratio=0.25,
+        points=points,
+    )
+    flow_vs_power = flow_vs_power_from_curve(flow_vs_pressure, design_power_w, y_key="pressure_pa")
+    system_curve = quadratic_system_curve(
+        design_flow_m3s,
+        design_pressure_pa,
+        y_field="pressure_pa",
+        static_fraction=0.42,
+        points=points,
+    )
+    return {
+        "flow_vs_pressure": flow_vs_pressure,
+        "flow_vs_power": flow_vs_power,
+        "system_curve": system_curve,
+        "vfd_speed_curves": fan_vfd_speed_families(flow_vs_pressure),
+    }
 
 
 def write_inventory_json(inv: Mapping[str, Any], dest: Path) -> None:

@@ -35,6 +35,9 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 sys
 .sim-clock { color: var(--teal); font-size: 11px; }
 .ctrl-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-left: auto; }
 .caption { font-size: 11px; color: var(--muted); margin: 0 0 6px; }
+.trend-strip { display: block; width: 100%; margin-top: 6px; }
+.trend-title { margin: 0 0 2px; font-size: 12px; font-weight: 600; }
+.trend-legend { font-size: 10px; color: var(--muted); margin-bottom: 4px; }
 .curve-src { font-size: 10px; color: var(--muted); }
 .tree-root { max-height: 520px; overflow: auto; font-size: 12px; }
 .pid .eq-box.state-live { stroke: var(--teal); stroke-width: 1.5; }

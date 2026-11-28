@@ -10,6 +10,15 @@ from typing import Any
 
 from .export_lab import load_lab_bundle
 from .role_keys import point_key, zone_legacy_key
+from .sizing import intersect_curves
+
+DEFAULT_ZONE_MODULATORS: dict[str, dict[str, float]] = {
+    "SPACE1-1": {"flow_scale": 1.22, "temp_bias_c": 0.38, "phase": 0.05},
+    "SPACE2-1": {"flow_scale": 0.86, "temp_bias_c": 0.14, "phase": 0.41},
+    "SPACE3-1": {"flow_scale": 1.04, "temp_bias_c": -0.08, "phase": 0.72},
+    "SPACE4-1": {"flow_scale": 0.74, "temp_bias_c": -0.05, "phase": 0.19},
+    "SPACE5-1": {"flow_scale": 0.95, "temp_bias_c": 0.22, "phase": 0.88},
+}
 
 FAULT_CATALOG: dict[str, dict[str, str]] = {
     "stuck_oa_damper": {"title": "Stuck OA damper (40% open)", "severity": "major"},
@@ -102,6 +111,8 @@ class SimRuntime:
             if zone and role == "discharge_air_volume_flow_rate":
                 out[f"vav_flow:{zone}"] = out[key]
 
+        self._apply_zone_modulators(out)
+
         oa = out.get("outdoor_air_intake_temperature", 10.0)
         ra = out.get("return_air_temperature") or (oa + 11.0)
         out.setdefault("return_air_temperature", ra)
@@ -122,6 +133,58 @@ class SimRuntime:
         out.setdefault("supply_hot_water_temperature", 54.0)
         out.setdefault("hw_loop_flow_m3s", float(pump.get("design", {}).get("design_flow_m3s") or 0.0118) * p_cmd)
         return self._apply_faults(out)
+
+    def _apply_zone_modulators(self, out: dict[str, float]) -> None:
+        import math
+
+        mods = self._bundle.get("zone_modulators") or DEFAULT_ZONE_MODULATORS
+        for zone, meta in mods.items():
+            flow_key = point_key("discharge_air_volume_flow_rate", zone)
+            if flow_key in out:
+                scale = float(meta.get("flow_scale", 1.0))
+                phase = float(meta.get("phase", 0.0))
+                wobble = 1.0 + 0.06 * math.sin(2.0 * math.pi * ((self.idx % 180) / 180.0 + phase))
+                scaled = out[flow_key] * scale * wobble
+                out[flow_key] = scaled
+                out[f"vav_flow:{zone}"] = scaled
+            temp_key = point_key("zone_air_temperature", zone)
+            if temp_key in out and "temp_bias_c" in meta:
+                biased = out[temp_key] + float(meta["temp_bias_c"])
+                out[temp_key] = biased
+                out[zone_legacy_key(zone)] = biased
+
+    def _live_fan_operating_point(self, pts: dict[str, float], fan: dict[str, Any]) -> dict[str, float] | None:
+        flow = pts.get("discharge_air_volume_flow_rate")
+        press = pts.get("discharge_air_static_pressure_sensed")
+        if press is None:
+            press = pts.get("discharge_air_static_pressure")
+        if flow is not None and press is not None:
+            return {"flow_m3s": float(flow), "pressure_pa": float(press)}
+        op = intersect_curves(
+            fan.get("flow_vs_pressure") or [],
+            fan.get("system_curve") or [],
+            y_key="pressure_pa",
+        )
+        return op  # type: ignore[return-value]
+
+    def _live_pump_operating_point(self, pts: dict[str, float], pump: dict[str, Any]) -> dict[str, float] | None:
+        flow = pts.get("hw_loop_flow_m3s")
+        cmd = float(pts.get("chilled_water_pump_command") or pts.get("pump_command") or 0.5)
+        if flow is not None:
+            design_head = float((pump.get("design") or {}).get("design_head_pa") or 128_000)
+            head = design_head * (cmd**2)
+            eq = pump.get("flow_vs_head") or []
+            if eq:
+                import numpy as np
+
+                xs = [p["flow_m3s"] for p in eq]
+                ys = [p["head_pa"] for p in eq]
+                head = float(np.interp(float(flow), xs, ys))
+            return {"flow_m3s": float(flow), "head_pa": head, "pump_command": cmd}
+        op = intersect_curves(pump.get("flow_vs_head") or [], pump.get("system_curve") or [], y_key="head_pa")
+        if op:
+            op["pump_command"] = cmd
+        return op  # type: ignore[return-value]
 
     def _apply_faults(self, pts: dict[str, float]) -> dict[str, float]:
         p = dict(pts)
@@ -268,6 +331,15 @@ class SimRuntime:
                 fop = mc["fan_operating_point"]
             elif (self.functional_evidence.get("recirc") or {}).get("fan_operating_point"):
                 fop = self.functional_evidence["recirc"]["fan_operating_point"]
+        if fop is None:
+            fop = self._live_fan_operating_point(pts, fan)
+        pop = None
+        if self.functional_evidence:
+            pop = (self.functional_evidence.get("max_cool") or {}).get("pump_operating_point") or (
+                self.functional_evidence.get("recirc") or {}
+            ).get("pump_operating_point")
+        if pop is None:
+            pop = self._live_pump_operating_point(pts, pump)
         return {
             "clock": self.clock_iso(),
             "idx": self.idx,
@@ -287,10 +359,7 @@ class SimRuntime:
             "fan_curve": fan,
             "pump_curve": pump,
             "fan_operating_point": fop,
-            "pump_operating_point": (
-                (self.functional_evidence or {}).get("max_cool", {}).get("pump_operating_point")
-                or (self.functional_evidence or {}).get("recirc", {}).get("pump_operating_point")
-            ),
+            "pump_operating_point": pop,
             "functional_tests": self.functional_evidence,
             "permissives": self._permissives(),
             "equipment_tree": self._bundle.get("equipment_tree"),
