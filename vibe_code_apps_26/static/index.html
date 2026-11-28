@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-contrast="normal" data-reduced-motion="false">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+  <title>Building sim — Vibe 26 Ops Lab</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div id="alarm-banner" class="alarm-banner hidden" role="status"></div>
+  <header class="hdr-compact">
+    <div class="hdr-brand">
+      <span class="sim-tag">LIVE SIM</span>
+      <h1 id="hdr-title">Building replay</h1>
+      <span id="hdr-meta" class="hdr-meta mono"></span>
+    </div>
+    <div id="status-pills" class="hdr-pills"></div>
+    <div class="ctrl-bar">
+      <label>Mode <select id="ctl-mode"><option value="auto">Auto</option><option value="step">Step</option><option value="manual">Manual</option></select></label>
+      <label>Speed <input id="ctl-speed" type="range" min="0.25" max="4" step="0.25" value="1" /> <span id="speed-label" class="mono">1×</span></label>
+      <button type="button" id="btn-pause">Pause</button>
+      <button type="button" id="btn-1x">1×</button>
+      <button type="button" id="btn-10x">10×</button>
+      <button type="button" id="btn-step">Step</button>
+      <span class="mono sim-clock" id="sim-clock">—</span>
+      <label class="hdr-units">Units <select id="ctl-units"><option value="si">SI</option><option value="imperial">Imperial</option></select></label>
+    </div>
+  </header>
+  <nav class="tabs" id="tabs">
+    <button type="button" class="tab active" data-tab="simulator">Simulator</button>
+    <button type="button" class="tab" data-tab="hmi">Operator HMI</button>
+    <button type="button" class="tab" data-tab="faults">Fault Lab</button>
+    <button type="button" class="tab" data-tab="commissioning">Commissioning</button>
+    <button type="button" class="tab" data-tab="missions">Missions</button>
+    <button type="button" class="tab" data-tab="hooks">Hook validation</button>
+    <button type="button" class="tab" data-tab="principles">Principles</button>
+    <button type="button" class="tab" data-tab="performance">Performance</button>
+  </nav>
+
+  <section class="tab-pane active" id="pane-simulator">
+    <div class="grid-3">
+      <div class="card tree"><h3>RDF equipment tree</h3><div id="tree-root" class="tree-root"></div></div>
+      <div class="card sim-panel" id="sim-main-panel">
+        <h3>Interactive P&amp;ID</h3>
+        <p id="vav-caption" class="caption mono"></p>
+        <svg id="pid-svg" class="pid" viewBox="0 0 920 540" aria-label="AHU PID">
+          <defs>
+            <filter id="glow-good"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <g class="hotspot" data-id="OA" id="hs-OA">
+            <rect class="eq-box state-live" x="20" y="170" width="70" height="70" />
+            <text x="55" y="198" text-anchor="middle" class="lbl">OA</text>
+            <text id="pid-OA" x="55" y="220" text-anchor="middle" class="live-val">…</text>
+          </g>
+          <rect class="eq-box state-live" x="110" y="182" width="45" height="46" id="eq-OAD" />
+          <text x="132" y="210" text-anchor="middle" class="lbl">ERV/OAD</text>
+          <path class="pipe oa" d="M90 205 H110" />
+          <path class="flow-line oa" data-flow="oa" d="M90 205 H110" />
+          <path class="pipe sup" d="M155 205 H205" />
+          <path class="flow-line sup" data-flow="sup" d="M155 205 H205" />
+          <g class="hotspot" data-id="MAH" id="hs-MAH">
+            <rect class="eq-box state-live" x="205" y="165" width="85" height="80" />
+            <text x="247" y="192" text-anchor="middle" class="lbl">MIXED AIR</text>
+            <text id="pid-MAT" x="247" y="215" text-anchor="middle" class="live-val">…</text>
+          </g>
+          <rect class="eq-box" x="300" y="182" width="55" height="46" />
+          <text x="327" y="210" text-anchor="middle" class="lbl">FILT</text>
+          <rect class="eq-box state-cool" x="365" y="175" width="65" height="60" id="eq-CC" />
+          <text x="397" y="203" text-anchor="middle" class="lbl">DX</text>
+          <rect class="eq-box state-heat" x="440" y="175" width="65" height="60" id="eq-HC" />
+          <text x="472" y="203" text-anchor="middle" class="lbl">GAS</text>
+          <path class="pipe sup" d="M290 205 H365" />
+          <path class="flow-line sup" data-flow="sup" d="M290 205 H365" />
+          <g class="hotspot" data-id="FAN" id="hs-FAN">
+            <circle class="fan-disc state-live" cx="560" cy="205" r="40" />
+            <g class="fan-rotor" id="fan-rotor">
+              <line x1="540" y1="205" x2="580" y2="205" stroke="#fbbf24" stroke-width="3" />
+              <line x1="560" y1="185" x2="560" y2="225" stroke="#fbbf24" stroke-width="3" />
+            </g>
+            <text x="560" y="198" text-anchor="middle" class="lbl">VFD</text>
+            <text id="pid-FAN" x="560" y="218" text-anchor="middle" class="live-val fan">…</text>
+          </g>
+          <path class="pipe sup" d="M505 205 H520" />
+          <path class="flow-line sup" data-flow="sup" d="M505 205 H520" />
+          <path class="pipe sup" d="M600 205 H700" />
+          <path class="flow-line sup" data-flow="sup" d="M600 205 H700" />
+          <text id="pid-DAT" x="650" y="190" text-anchor="middle" class="live-val dat-tag state-live">DAT …</text>
+          <text id="pid-SAP" x="650" y="230" text-anchor="middle" class="live-val state-live">SAP …</text>
+          <g id="hw-loop" class="hotspot" data-id="HW">
+            <rect class="eq-box state-heat" x="40" y="400" width="88" height="52" rx="4" />
+            <text x="84" y="422" text-anchor="middle" class="lbl">HW BOILER</text>
+            <text id="pid-BOILER" x="84" y="438" text-anchor="middle" class="live-val">…</text>
+            <path class="pipe hw" d="M128 426 H168" />
+            <path class="flow-line hw" data-flow="hw" d="M128 426 H168" />
+            <circle class="pump-disc state-live" cx="210" cy="426" r="26" />
+            <text x="210" y="422" text-anchor="middle" class="lbl">HW PUMP</text>
+            <text id="pid-PUMP" x="210" y="438" text-anchor="middle" class="live-val">…</text>
+            <path class="pipe hw" d="M236 426 H380 426 380 318" />
+            <path class="flow-line hw" data-flow="hw" d="M236 426 H380 426 380 318" />
+          </g>
+        </svg>
+        <div class="vav-grid" id="vav-grid"></div>
+        <div class="chart-grid curves-2" id="curves-panel">
+          <div class="curve-card" id="fan-curve-card">
+            <h3>Fan — ΔP vs flow <span id="fan-curve-src" class="mono curve-src"></span></h3>
+            <div id="fan-curve-legend" class="curve-legend mono" aria-hidden="true"></div>
+            <canvas id="chart-fan" class="trend" width="420" height="228"></canvas>
+          </div>
+          <div class="curve-card" id="pump-curve-card">
+            <h3>HW pump — head vs flow <span id="pump-curve-src" class="mono curve-src"></span></h3>
+            <div id="pump-curve-legend" class="curve-legend mono" aria-hidden="true"></div>
+            <canvas id="chart-pump" class="trend" width="420" height="228"></canvas>
+          </div>
+        </div>
+        <div class="chart-grid trend-strip">
+          <h3 class="trend-title">Live replay trace</h3>
+          <div id="trend-legend" class="trend-legend mono"></div>
+          <canvas id="chart-trends" class="trend wide" width="860" height="120"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Details</h3>
+        <div id="detail-panel" class="mono detail-panel">Select a component</div>
+        <h3>Timeline</h3>
+        <div class="mono" id="timeline-bar"></div>
+        <h3>Alarms</h3>
+        <table class="alarm-table" id="alarm-console"><thead><tr><th>ID</th><th>Text</th><th>St</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <section class="tab-pane" id="pane-hmi">
+    <div class="grid-2">
+      <div class="card"><h3>HMI</h3><div id="hmi-readouts"></div></div>
+      <div class="card"><h3>Alarms</h3><table class="alarm-table" id="hmi-alarms"><thead><tr><th>ID</th><th>Text</th><th>Ack</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+  <section class="tab-pane" id="pane-faults"><div class="card"><h3>Fault Lab</h3><div id="fault-grid" class="fault-grid"></div></div></section>
+  <section class="tab-pane" id="pane-commissioning"><div class="card"><h3>Commissioning</h3><div id="commissioning-list"></div></div></section>
+  <section class="tab-pane" id="pane-missions"><div class="card"><h3>Missions</h3><button type="button" id="btn-run-missions">Score</button><div id="mission-list"></div></div></section>
+  <section class="tab-pane" id="pane-hooks">
+    <div class="card" id="hooks-panel">
+      <h3>Hooks &amp; functional tests</h3>
+      <div class="hook-btns">
+        <button type="button" id="btn-run-hooks">Point hooks</button>
+        <button type="button" id="btn-run-recirc">ahu.recirc</button>
+        <button type="button" id="btn-run-max-cool">vav.max_cool</button>
+        <button type="button" id="btn-run-functional">Full sequence</button>
+      </div>
+      <pre class="console" id="hook-console">Ready.</pre>
+    </div>
+  </section>
+  <section class="tab-pane" id="pane-principles"><div class="card"><h3>Principles</h3><ul><li>Data-driven RDF / Open-FDD roles</li><li>Minute replay</li></ul></div></section>
+  <section class="tab-pane" id="pane-performance"><div class="card"><pre id="perf-json" class="console"></pre></div></section>
+
+  <script src="/static/hooks/hooks_catalog.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

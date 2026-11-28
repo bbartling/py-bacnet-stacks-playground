@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-reduced-motion="false">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+  <title>Waterside T&amp;B — ACME digital twin</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body class="domain-lab" data-domain="waterside">
+  <header class="hdr-compact">
+    <a class="back-hub" href="/">ACME / HVAC LAB</a>
+    <nav class="lab-nav" aria-label="Simulator">
+      <a href="/airside">Airside</a>
+      <a href="/waterside" aria-current="page">Waterside</a>
+    </nav>
+    <div class="ctrl-bar">
+      <label>Speed <input id="ctl-speed" type="range" min="0.25" max="10" step="0.25" value="2" /> <span id="speed-label" class="mono">2×</span></label>
+      <button type="button" id="btn-pause">Pause</button>
+      <button type="button" id="btn-1x">1×</button>
+      <button type="button" id="btn-10x">10×</button>
+      <label class="hdr-units">Units <select id="ctl-units"><option value="si">SI</option><option value="imperial">Imperial</option></select></label>
+      <label><input type="checkbox" id="ctl-reduced-motion" /> Reduced motion</label>
+      <label><input type="checkbox" id="ctl-theme" /> Dark theme</label>
+    </div>
+  </header>
+  <main class="control-room">
+    <div class="room-heading">
+      <div>
+        <span id="prov-label" class="room-source">Loading simulation</span>
+        <h1>Waterside simulator</h1>
+      </div>
+      <time id="room-clock" class="room-clock">—</time>
+    </div>
+    <dl class="room-metrics" aria-label="Waterside readings">
+      <div><dt>Calculated loop flow</dt><dd data-metric>—</dd></div>
+      <div><dt>Pump head</dt><dd data-metric>—</dd></div>
+      <div><dt>Supply temperature</dt><dd data-metric>—</dd></div>
+      <div><dt>Return temperature</dt><dd data-metric>—</dd></div>
+    </dl>
+    <div class="room-grid">
+      <section class="card room-process">
+        <div class="room-card-head">
+          <h2>Hot-water distribution</h2>
+          <span id="claim-tag" class="room-claim"></span>
+        </div>
+        <div class="schem-wrap schem-hero">
+          <svg id="schem-svg" class="pid schem" aria-label="Waterside equipment schematic"></svg>
+        </div>
+        <div class="room-legend process-legend"><span>Supply water</span><span>Return water</span></div>
+      </section>
+      <section class="card curve-panel">
+        <div class="room-card-head"><h2>Hot-water pump</h2><span id="curve-src">Calculated curve</span></div>
+        <p id="room-duty" class="room-duty">—</p>
+        <canvas id="chart-curve" class="curve-lg" role="img" aria-label="Waterside pressure versus flow curve"></canvas>
+        <div class="room-legend curve-legend"><span>Speed curve</span><span>System curve</span><span>Operating point</span></div>
+        <label class="room-drive">VFD override <output id="room-drive-value" for="ctl-pump">—</output>
+          <input id="ctl-pump" type="range" min="15" max="100" value="55" />
+        </label>
+      </section>
+    </div>
+    <section class="card terminal-bank" id="terminal-bank" hidden>
+      <div class="room-card-head"><h2>Terminal network</h2><span id="terminal-coverage"></span></div>
+      <div class="terminal-groups" id="terminal-groups"></div>
+    </section>
+    <div class="room-grid room-secondary">
+      <section class="card trend-panel">
+        <div class="room-card-head"><h2>Recent trends</h2><span>10 simulated minutes · SI</span></div>
+        <canvas id="chart-trends" class="trend wide"></canvas>
+      </section>
+      <section class="card test-card">
+        <div class="room-card-head"><h2>Functional tests</h2><button type="button" id="btn-run-tests">Run suite</button></div>
+        <ol id="test-steps" class="tb-steps mono"></ol>
+        <pre id="test-console" class="console" aria-live="polite">Ready.</pre>
+      </section>
+    </div>
+  </main>
+  <script>window.VIBE_API_PREFIX = "/api/waterside"; window.VIBE_CURVE = "pump";</script>
+  <script src="/static/sim_common.js"></script>
+  <script src="/static/schematic.js"></script>
+  <script src="/static/curves.js"></script>
+  <script src="/static/trends.js"></script>
+  <script src="/static/waterside.js"></script>
+</body>
+</html>

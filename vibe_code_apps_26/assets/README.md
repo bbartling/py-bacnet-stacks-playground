@@ -1,0 +1,1 @@
+Auxiliary assets (weather slice, prototype IDF for optional EnergyPlus runs). The committed **ACME building model** lives at `model/acme_building.ttl`.

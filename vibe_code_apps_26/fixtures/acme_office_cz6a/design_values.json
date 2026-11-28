@@ -1,0 +1,1410 @@
+{
+  "schema_version": "1.0",
+  "units": {
+    "airflow_m3_s": "m\u00b3/s",
+    "pressure_pa": "Pa",
+    "power_w": "W",
+    "capacity_w": "W",
+    "head_pa": "Pa",
+    "flow_m3_s": "m\u00b3/s"
+  },
+  "climate": {
+    "ashrae_climate_zone": "6A",
+    "weather_file": "USA_WI_Madison-Dane.County.Rgnl.AP.726410_TMY3.epw"
+  },
+  "ahus": [
+    {
+      "id": "rtu-1",
+      "design_supply_airflow_m3_s": {
+        "value": 7.19348,
+        "unit": "m\u00b3/s"
+      },
+      "fan_design_static_pressure_pa": {
+        "value": 600.0,
+        "unit": "Pa"
+      },
+      "fan_design_power_w": {
+        "value": null,
+        "unit": "W"
+      },
+      "cooling_capacity_w": {
+        "value": 100991.66,
+        "unit": "W"
+      },
+      "heating_capacity_w": {
+        "value": 51483.28,
+        "unit": "W"
+      },
+      "minimum_oa_flow_m3_s": {
+        "value": null,
+        "unit": "m\u00b3/s"
+      }
+    }
+  ],
+  "vavs": [
+    {
+      "id": "vav-f1-north-01",
+      "zone": "zone-f1-north-01",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.15274,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0305476,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-north-02",
+      "zone": "zone-f1-north-02",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.1527,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0305405,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-north-03",
+      "zone": "zone-f1-north-03",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.15272,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0305445,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-north-04",
+      "zone": "zone-f1-north-04",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.15283,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0305664,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-south-01",
+      "zone": "zone-f1-south-01",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.15268,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0305355,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-south-02",
+      "zone": "zone-f1-south-02",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.15268,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0305354,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-south-03",
+      "zone": "zone-f1-south-03",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.1527,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0305392,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-south-04",
+      "zone": "zone-f1-south-04",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.1527,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0305399,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-east-01",
+      "zone": "zone-f1-east-01",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.15052,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0301033,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-east-02",
+      "zone": "zone-f1-east-02",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.15052,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.030104,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-east-03",
+      "zone": "zone-f1-east-03",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.15054,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0301071,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-west-01",
+      "zone": "zone-f1-west-01",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.14909,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0298177,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-west-02",
+      "zone": "zone-f1-west-02",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.14743,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0294863,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-west-03",
+      "zone": "zone-f1-west-03",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.14504,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0290087,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-core-01",
+      "zone": "zone-f1-core-01",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.37324,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0746482,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-core-02",
+      "zone": "zone-f1-core-02",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.3738,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0747592,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-core-03",
+      "zone": "zone-f1-core-03",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.37344,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0746886,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f1-core-04",
+      "zone": "zone-f1-core-04",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.37391,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0747817,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-north-01",
+      "zone": "zone-f2-north-01",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.15128,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0302568,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-north-02",
+      "zone": "zone-f2-north-02",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.15131,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0302628,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-north-03",
+      "zone": "zone-f2-north-03",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.15133,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0302656,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-north-04",
+      "zone": "zone-f2-north-04",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.15133,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0302657,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-south-01",
+      "zone": "zone-f2-south-01",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.15133,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0302657,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-south-02",
+      "zone": "zone-f2-south-02",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.15133,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0302657,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-south-03",
+      "zone": "zone-f2-south-03",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.15133,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0302657,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-south-04",
+      "zone": "zone-f2-south-04",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.15133,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0302657,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-east-01",
+      "zone": "zone-f2-east-01",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.14905,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0298093,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-east-02",
+      "zone": "zone-f2-east-02",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.14905,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0298094,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-east-03",
+      "zone": "zone-f2-east-03",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.14905,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0298094,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-west-01",
+      "zone": "zone-f2-west-01",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.1489,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0297794,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-west-02",
+      "zone": "zone-f2-west-02",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.14857,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0297142,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-west-03",
+      "zone": "zone-f2-west-03",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.14792,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.0295837,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-core-01",
+      "zone": "zone-f2-core-01",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.37028,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.074056,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-core-02",
+      "zone": "zone-f2-core-02",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.37028,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.074056,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-core-03",
+      "zone": "zone-f2-core-03",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.37028,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.074056,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    },
+    {
+      "id": "vav-f2-core-04",
+      "zone": "zone-f2-core-04",
+      "reheat_type": "hot_water",
+      "max_airflow_m3_s": {
+        "value": 0.37028,
+        "unit": "m\u00b3/s"
+      },
+      "min_airflow_m3_s": {
+        "value": 0.074056,
+        "unit": "m\u00b3/s"
+      },
+      "reheat_capacity_w": {
+        "value": null,
+        "unit": "W"
+      }
+    }
+  ],
+  "pumps": [
+    {
+      "id": "HW Loop HW Supply Pump",
+      "design_flow_m3_s": {
+        "value": 0.000893225,
+        "unit": "m\u00b3/s"
+      },
+      "design_head_pa": {
+        "value": 179352.0,
+        "unit": "Pa"
+      },
+      "design_power_w": {
+        "value": 228.20758,
+        "unit": "W"
+      },
+      "part_load_coefficients": {
+        "c1": 0.0,
+        "c2": 0.0883059,
+        "c3": 0.759557,
+        "c4": 0.152132
+      }
+    }
+  ],
+  "boilers": [
+    {
+      "id": "Gas Boiler",
+      "nominal_capacity_w": {
+        "value": 40428.811,
+        "unit": "W"
+      },
+      "design_water_flow_m3_s": {
+        "value": 0.000893225,
+        "unit": "m\u00b3/s"
+      }
+    }
+  ],
+  "loops": [
+    {
+      "id": "HW Loop Hot Water Loop",
+      "design_loop_delta_p_pa": {
+        "value": null,
+        "unit": "Pa"
+      }
+    }
+  ],
+  "curves": {
+    "fans": [
+      {
+        "fan_id": "rtu-1 PackagedVAV Supply Fan",
+        "design": {
+          "flow_m3_s": {
+            "value": 7.19348,
+            "unit": "m\u00b3/s"
+          },
+          "pressure_pa": {
+            "value": 600.0,
+            "unit": "Pa"
+          },
+          "power_w": {
+            "value": 7707.30365,
+            "unit": "W"
+          }
+        },
+        "part_load_coefficients": {
+          "c1": 0.0015302446,
+          "c2": 0.0052080574,
+          "c3": 1.1086242,
+          "c4": -0.11635563,
+          "c5": 0.0
+        },
+        "pressure_vs_flow": [
+          {
+            "flow_fraction": 0.0,
+            "flow_m3_s": {
+              "value": 0.0,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 690.0,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.1,
+            "flow_m3_s": {
+              "value": 0.7193480000000001,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 667.2191368003008,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.2,
+            "flow_m3_s": {
+              "value": 1.4386960000000002,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 631.9288174186344,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.3,
+            "flow_m3_s": {
+              "value": 2.158044,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 589.6115219836921,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.4,
+            "flow_m3_s": {
+              "value": 2.8773920000000004,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 541.9695141998465,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.5,
+            "flow_m3_s": {
+              "value": 3.59674,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 489.9310550363285,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.6,
+            "flow_m3_s": {
+              "value": 4.316088,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 434.0975969678176,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.7,
+            "flow_m3_s": {
+              "value": 5.035436,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 374.8970057045854,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.8,
+            "flow_m3_s": {
+              "value": 5.754784000000001,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 312.6523423123624,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.9,
+            "flow_m3_s": {
+              "value": 6.474132,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 247.61788172434942,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 1.0,
+            "flow_m3_s": {
+              "value": 7.19348,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 210.0,
+              "unit": "Pa"
+            }
+          }
+        ],
+        "curve_points": [
+          {
+            "flow_fraction": 0.0,
+            "flow_m3_s": {
+              "value": 0.0,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 690.0,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 7.682805826221849,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.1,
+            "flow_m3_s": {
+              "value": 0.7193480000000001,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 667.2191368003008,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 65.10468355,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.2,
+            "flow_m3_s": {
+              "value": 1.4386960000000002,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 631.9288174186344,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 229.9298952,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.3,
+            "flow_m3_s": {
+              "value": 2.158044,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 589.6115219836921,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 498.63618905,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.4,
+            "flow_m3_s": {
+              "value": 2.8773920000000004,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 541.9695141998465,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 867.7328962000001,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.5,
+            "flow_m3_s": {
+              "value": 3.59674,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 489.9310550363285,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 1333.7293477499998,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.6,
+            "flow_m3_s": {
+              "value": 4.316088,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 434.0975969678176,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 1893.1348747999998,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.7,
+            "flow_m3_s": {
+              "value": 5.035436,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 374.8970057045854,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 2542.458808449999,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.8,
+            "flow_m3_s": {
+              "value": 5.754784000000001,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 312.6523423123624,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 3278.2104798000005,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.9,
+            "flow_m3_s": {
+              "value": 6.474132,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 247.61788172434942,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 4096.89921995,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 1.0,
+            "flow_m3_s": {
+              "value": 7.19348,
+              "unit": "m\u00b3/s"
+            },
+            "pressure_pa": {
+              "value": 210.0,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 4995.03436,
+              "unit": "W"
+            }
+          }
+        ]
+      }
+    ],
+    "pumps": [
+      {
+        "pump_id": "HW Loop HW Supply Pump",
+        "design": {
+          "flow_m3_s": {
+            "value": 0.000893225,
+            "unit": "m\u00b3/s"
+          },
+          "head_pa": {
+            "value": 179352.0,
+            "unit": "Pa"
+          },
+          "power_w": {
+            "value": 228.20758,
+            "unit": "W"
+          }
+        },
+        "part_load_coefficients": {
+          "c1": 0.0,
+          "c2": 0.0883059,
+          "c3": 0.759557,
+          "c4": 0.152132
+        },
+        "head_vs_flow": [
+          {
+            "flow_fraction": 0.0,
+            "flow_m3_s": {
+              "value": 0.0,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 215222.4,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.1,
+            "flow_m3_s": {
+              "value": 8.93225e-05,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 213070.176,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.2,
+            "flow_m3_s": {
+              "value": 0.000178645,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 206613.504,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.3,
+            "flow_m3_s": {
+              "value": 0.0002679675,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 195852.384,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.4,
+            "flow_m3_s": {
+              "value": 0.00035729,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 180786.816,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.5,
+            "flow_m3_s": {
+              "value": 0.0004466125,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 161416.8,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.6,
+            "flow_m3_s": {
+              "value": 0.000535935,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 137742.336,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.7,
+            "flow_m3_s": {
+              "value": 0.0006252575,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 109763.424,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.8,
+            "flow_m3_s": {
+              "value": 0.00071458,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 77480.06399999997,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 0.9,
+            "flow_m3_s": {
+              "value": 0.0008039025,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 40892.25599999999,
+              "unit": "Pa"
+            }
+          },
+          {
+            "flow_fraction": 1.0,
+            "flow_m3_s": {
+              "value": 0.000893225,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 10761.12,
+              "unit": "Pa"
+            }
+          }
+        ],
+        "curve_points": [
+          {
+            "flow_fraction": 0.0,
+            "flow_m3_s": {
+              "value": 0.0,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 215222.4,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 11.410379,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.1,
+            "flow_m3_s": {
+              "value": 8.93225e-05,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 213070.176,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 11.410379,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.2,
+            "flow_m3_s": {
+              "value": 0.000178645,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 206613.504,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 11.410379,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.3,
+            "flow_m3_s": {
+              "value": 0.0002679675,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 195852.384,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 11.410379,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.4,
+            "flow_m3_s": {
+              "value": 0.00035729,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 180786.816,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 19.226137421195638,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.5,
+            "flow_m3_s": {
+              "value": 0.0004466125,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 161416.8,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 35.11956089999538,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.6,
+            "flow_m3_s": {
+              "value": 0.000535935,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 137742.336,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 57.4564040148442,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.7,
+            "flow_m3_s": {
+              "value": 0.0006252575,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 109763.424,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 87.1153676124551,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.8,
+            "flow_m3_s": {
+              "value": 0.00071458,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 77480.06399999997,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 124.93180954432361,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 0.9,
+            "flow_m3_s": {
+              "value": 0.0008039025,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 40892.25599999999,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 171.7057508742028,
+              "unit": "W"
+            }
+          },
+          {
+            "flow_fraction": 1.0,
+            "flow_m3_s": {
+              "value": 0.000893225,
+              "unit": "m\u00b3/s"
+            },
+            "head_pa": {
+              "value": 10761.12,
+              "unit": "Pa"
+            },
+            "power_w": {
+              "value": 228.20758,
+              "unit": "W"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "performance": {
+    "annual_electricity_kwh": 19979.9663092096,
+    "annual_gas_therm": 2577.808250606374,
+    "site_eui_kwh_per_m2": 6.292902774554205,
+    "unmet_hours": 0.0,
+    "conditioned_floor_area_m2": 3175.0,
+    "estimation_method": "energyplus_sql_facility_meter"
+  },
+  "preset_id": "acme_office_cz6a",
+  "title": "ACME building, 2-story office",
+  "annual_runtime_s": 111.42,
+  "_input_lighting_w_per_m2": 10.8,
+  "_input_equipment_w_per_m2": 10.8,
+  "_input_floor_area_per_person_m2": 18.6,
+  "_input_glazing_u_value_w_m2k": 2.3,
+  "_input_glazing_shgc": 0.4,
+  "_input_window_wall_ratio": 0.32,
+  "_input_use_madison_ddy": true,
+  "sizing_sanity": {
+    "conditioned_area_m2": 3175.2800000000007,
+    "area_sources_m2": {
+      "eio_zone_sum": 3175.2800000000007,
+      "sql_tabular": 3175.2,
+      "layout_json": 3175.0
+    },
+    "internal_gains": {
+      "lighting_w_per_m2": 10.8,
+      "equipment_w_per_m2": 10.8,
+      "floor_area_per_person_m2": 18.6
+    },
+    "system_sizing_eio": {
+      "cooling_sensible_w": 100991.66,
+      "heating_sensible_w": 51483.28,
+      "supply_m3_s": 7.19348
+    },
+    "comparisons": [
+      {
+        "metric": "Cooling capacity (kW)",
+        "sized": 100.99166000000001,
+        "benchmark_low": 69.85616000000002,
+        "benchmark_high": 111.13480000000003,
+        "within_range": true
+      },
+      {
+        "metric": "Supply airflow (m\u00b3/s)",
+        "sized": 7.19348,
+        "benchmark_low": 6.033032000000001,
+        "benchmark_high": 9.049548000000001,
+        "within_range": true
+      },
+      {
+        "metric": "Boiler capacity (kW, HW reheat plant)",
+        "sized": 40.428811,
+        "benchmark_low": 149.23816000000002,
+        "benchmark_high": 250.84712000000005,
+        "within_range": false
+      }
+    ],
+    "vav_terminals_on_loop": "36/36",
+    "notes": [
+      "Benchmarks follow DOE medium-office rule-of-thumb on conditioned floor area (ASHRAE 90.1\u2013ish LPD/EPD/occupancy assumed in preset).",
+      "Gas RTU heating is autosized separately; boiler size reflects **hot-water reheat** plant only.",
+      "Boiler benchmark row is indicative \u2014 compare RTU heating + HW reheat for whole-building heat plant."
+    ],
+    "envelope": {
+      "total_window_area_m2": 373.5200000000001,
+      "glazing_u_w_m2k": 2.3,
+      "glazing_shgc": 0.4,
+      "window_wall_ratio": 0.32,
+      "design_days_used": [
+        "MADISON DANE CO REGIONAL ARPT ANN CLG .4% CONDNS DB=>MWB"
+      ]
+    }
+  }
+}

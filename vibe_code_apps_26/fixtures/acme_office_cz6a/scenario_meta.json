@@ -1,0 +1,22 @@
+{
+  "title": "ACME building, 2-story office",
+  "scenario_runtimes_s": {
+    "recirc": 16.92,
+    "max_cool": 10.04
+  },
+  "scenario_mechanisms": {
+    "recirc": {
+      "title": "100% recirculation (OA damper forced closed)",
+      "mechanisms": [
+        "EMS actuator **Outdoor Air Controller** / **Air Mass Flow Rate** held at **0 kg/s** each timestep (100% recirculation)."
+      ]
+    },
+    "max_cool": {
+      "title": "Maximum cooling / VAV airflow demand",
+      "mechanisms": [
+        "**Hard-sized** annual expanded IDF (`eio_hard_size`); **VAV min = 1.0 \u00d7 max**; **no sizing** simulation.",
+        "Terminal demand should approach **autosized maximum**; fan **VFD** tracks aggregate zone flow."
+      ]
+    }
+  }
+}
