@@ -110,7 +110,7 @@ def build_airside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
     edges = [
         _edge("e-ea-mix", "ea", "mix", "M 138 95 L 185 150 L 230 190", medium="oa", flow_role="outdoor_air_intake_damper_position"),
         _edge("e-oa-mix", "oa", "mix", "M 138 195 L 210 195 L 235 200", medium="oa", flow_role="outdoor_air_intake_damper_position"),
-        _edge("e-ra-mix", "ra", "mix", "M 138 295 L 185 240 L 230 215", medium="return", flow_role="return_air_damper_position"),
+        _edge("e-ra-mix", "ra", "mix", "M 138 295 L 185 240 L 230 215", medium="supply", flow_role="return_air_damper_position"),
         _edge("e-mix-train", "mix", "filt", "M 280 205 L 268 175 L 285 155", medium="supply", temp_role="mixed_air_temperature"),
         _edge("e-filt-dx", "filt", "dx", "M 345 155 H 420", medium="supply", temp_role="mixed_air_temperature"),
         _edge("e-dx-gas", "dx", "gas", "M 455 155 H 530", medium="supply", temp_role="discharge_air_temperature"),
@@ -121,7 +121,8 @@ def build_airside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
     ]
     for i, zone in enumerate(zones):
         short = _zone_label(zone)
-        vx, vy = _vav_positions(len(zones), x0=168, y1=398, y2=455, cols=5, gap=178)[i]
+        vx, vy = _vav_positions(len(zones), x0=168, y1=388, y2=448, cols=5, gap=188)[i]
+        rh_y = vy + 40
         vnid = f"vav-{zone}"
         rnid = f"rh-{zone}"
         nodes.append(
@@ -142,8 +143,8 @@ def build_airside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
                 rnid,
                 "reheat",
                 vx,
-                vy + 66,
-                label="RH",
+                rh_y,
+                label="",
                 readouts=[_read(f"terminal_unit_heating_valve_position_command@{zone}", "percent", "VLV")],
             )
         )
@@ -151,15 +152,12 @@ def build_airside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
             _edge(
                 f"e-trunk-{zone}",
                 "tee",
-                vnid,
-                f"M {vx} {trunk_y} L {vx} {vy - 22}",
+                rnid,
+                f"M {vx} {trunk_y} L {vx} {vy - 20} L {vx} {rh_y + 24}",
                 medium="supply",
                 flow_role=f"vav_flow:{zone}",
                 temp_role="discharge_air_temperature",
             )
-        )
-        edges.append(
-            _edge(f"e-{zone}-rh", vnid, rnid, f"M {vx} {vy + 20} L {vx} {vy + 72}", medium="branch", temp_role=f"zone_air_temperature@{zone}")
         )
     design = float((fan.get("design") or {}).get("design_flow_m3s") or 7.19348)
     prov = fan.get("provenance") or fan.get("source") or "EnergyPlus"
@@ -214,12 +212,13 @@ def build_waterside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
         _node("bypass", "valve", 862, 330, label="Bypass", readouts=[_read("hw_bypass_valve_position", "percent", "BP")]),
     ]
     hx0 = 340
+    pipe_x = boi_x - 28
     edges = [
         _edge(
             "e-boi-pump",
             "boiler",
             "pump",
-            f"M {boi_x} {boi_y + 28} L {boi_x} {pump_y - 28}",
+            f"M {pipe_x} {boi_y + 24} L {pipe_x} {pump_y - 28}",
             medium="hw_hot",
             flow_role="hw_loop_flow_m3s",
             temp_role="supply_hot_water_temperature",
@@ -245,17 +244,25 @@ def build_waterside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
             temp_role="return_hot_water_temperature",
         ),
         _edge("e-dp-tie", "sup_hdr", "dp", f"M {hx0 + 40} {hws_y + 40} L 295 268", medium="hw", flow_role="hw_differential_pressure_pa"),
-        _edge("e-bypass-sup", "sup_hdr", "bypass", "M 850 175 L 862 260", medium="bypass", flow_role="hw_bypass_valve_position"),
-        _edge("e-bypass-ret", "bypass", "ret_hdr", "M 862 400 L 862 485", medium="bypass", flow_role="hw_bypass_valve_position"),
+        _edge(
+            "e-bypass-loop",
+            "sup_hdr",
+            "ret_hdr",
+            f"M 846 {hws_y} L 862 {hws_y} L 862 {hwr_y} L 846 {hwr_y}",
+            medium="bypass",
+            flow_role="hw_bypass_valve_position",
+            temp_role="supply_hot_water_temperature",
+        ),
     ]
     for i, zone in enumerate(zones):
-        vx, vy = _vav_positions(len(zones), x0=390, y1=318, y2=408, cols=5, gap=118)[i]
+        vx, vy = _vav_positions(len(zones), x0=390, y1=310, y2=398, cols=5, gap=118)[i]
         short = _zone_label(zone)
-        nid = f"rhv-{zone}"
-        coil_y = vy + 38
+        vnid = f"rhv-{zone}"
+        cnid = f"rhcoil-{zone}"
+        coil_y = vy + 34
         nodes.append(
             _node(
-                nid,
+                vnid,
                 "valve_2way",
                 vx,
                 vy,
@@ -263,15 +270,27 @@ def build_waterside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
                 readouts=[_read(f"terminal_unit_heating_valve_position_command@{zone}", "percent", "V")],
             )
         )
+        nodes.append(_node(cnid, "reheat", vx, coil_y, label="", readouts=[]))
         edges.append(
             _edge(
-                f"e-branch-{zone}",
+                f"e-sup-{zone}",
                 "sup_hdr",
-                "ret_hdr",
-                f"M {vx} {hws_y} L {vx} {vy} L {vx} {coil_y} L {vx} {hwr_y}",
+                cnid,
+                f"M {vx} {hws_y} L {vx} {coil_y}",
                 medium="hw_hot",
                 flow_role="hw_loop_flow_m3s",
                 temp_role="supply_hot_water_temperature",
+            )
+        )
+        edges.append(
+            _edge(
+                f"e-ret-{zone}",
+                cnid,
+                "ret_hdr",
+                f"M {vx} {coil_y} L {vx} {hwr_y}",
+                medium="hw_return",
+                flow_role="hw_loop_flow_m3s",
+                temp_role="return_hot_water_temperature",
             )
         )
     design = float((pump.get("design") or {}).get("design_flow_m3s") or 0.0118)

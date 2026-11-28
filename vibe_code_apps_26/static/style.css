@@ -183,9 +183,10 @@ button:hover, button.active { border-color: var(--accent); color: var(--accent);
 .schem .pipe-inner { fill: none; stroke-width: 4; stroke-linecap: round; opacity: 0.9; }
 .schem .pipe-outer.oa, .schem .pipe-inner.oa { stroke: #60a5fa; }
 .schem .pipe-outer.supply, .schem .pipe-inner.supply { stroke: #38bdf8; }
+.schem .pipe-outer.return, .schem .pipe-inner.return { stroke: #94a3b8; }
 .schem .pipe-outer.hw_hot, .schem .pipe-inner.hw_hot { stroke: #f472b6; }
 .schem .pipe-outer.hw_return, .schem .pipe-inner.hw_return { stroke: #fb923c; }
-.schem .pipe-outer.bypass, .schem .pipe-inner.bypass { stroke: #c4b5fd; }
+.schem .pipe-outer.bypass, .schem .pipe-inner.bypass { stroke: #c4b5fd; stroke-dasharray: none; }
 .schem .pipe-hit { fill: none; stroke: transparent; stroke-width: 12; }
 .schem-node.state-live .volute, .schem-node.state-live .shell { filter: url(#glow-good); }
 .schem-node.state-heat .shell { stroke: var(--warn); filter: url(#glow-soft); }

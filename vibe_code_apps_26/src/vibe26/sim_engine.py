@@ -118,6 +118,7 @@ class SimRuntime:
                 out[f"vav_flow:{zone}"] = out[key]
 
         self._apply_zone_modulators(out)
+        self._fill_missing_zone_points(out)
 
         oa = out.get("outdoor_air_intake_temperature", 10.0)
         ra = out.get("return_air_temperature") or (oa + 11.0)
@@ -139,6 +140,23 @@ class SimRuntime:
         out.setdefault("supply_hot_water_temperature", 54.0)
         out.setdefault("hw_loop_flow_m3s", float(pump.get("design", {}).get("design_flow_m3s") or 0.0118) * p_cmd)
         return self._apply_faults(out)
+
+    def _fill_missing_zone_points(self, out: dict[str, float]) -> None:
+        trunk_flow = float(out.get("discharge_air_volume_flow_rate") or 0.35)
+        for zone, meta in DEFAULT_ZONE_MODULATORS.items():
+            flow_key = point_key("discharge_air_volume_flow_rate", zone)
+            if flow_key not in out:
+                scale = float(meta.get("flow_scale", 1.0))
+                val = trunk_flow * 0.14 * scale
+                out[flow_key] = val
+                out[f"vav_flow:{zone}"] = val
+            temp_key = point_key("zone_air_temperature", zone)
+            if temp_key not in out:
+                out[temp_key] = 22.0 + float(meta.get("temp_bias_c", 0.0))
+                out[zone_legacy_key(zone)] = out[temp_key]
+            valve_key = point_key("terminal_unit_heating_valve_position_command", zone)
+            if valve_key not in out:
+                out[valve_key] = 8.0 if zone != "SPACE5-1" else 0.0
 
     def _apply_zone_modulators(self, out: dict[str, float]) -> None:
         import math

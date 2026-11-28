@@ -119,7 +119,9 @@ def test_hub_and_domain_sims_live(live_server: str) -> None:
                 }"""
             )
             assert badges.get("count", 0) >= 4, badges
-            assert badges.get("ok"), f"badge layout: {badges.get('intersections')} {badges.get('outOfView')}"
+            assert badges.get("ok"), (
+                f"badge layout: {badges.get('intersections')} {badges.get('outOfView')} {badges.get('iconHits')}"
+            )
             with urllib.request.urlopen(base + api, timeout=5) as r:
                 state = json.loads(r.read().decode())
             _badge_sanity(state)

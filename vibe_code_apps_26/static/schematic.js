@@ -7,7 +7,6 @@
 
   function equipmentGraphic(kind, n, pts) {
     const fireOn = Number(pts?.boiler_operating_status || 0) > 0.5;
-    const ccPct = (Number(pts?.cooling_coil_command || 0) <= 1 ? Number(pts?.cooling_coil_command || 0) * 100 : Number(pts?.cooling_coil_command || 0));
     const damperAngle = (p) => {
       const v = Number(C.pointValue(pts, { role: p }) || 0);
       const pct = v <= 1.05 ? v * 100 : v;
@@ -21,7 +20,7 @@
       case "boiler":
         return `<g class="icon-boiler"><rect x="-32" y="-26" width="64" height="52" rx="6" class="shell"/><rect x="-26" y="-18" width="52" height="30" rx="3" class="furnace"/>${fireOn ? '<path class="flame" d="M-10 8 Q0 -8 10 8 Q4 14 -4 14 Z"/>' : ""}</g>`;
       case "coil_cool":
-        return `<g class="icon-coil cool"><rect x="-30" y="-22" width="60" height="44" rx="4" class="coil-frame"/>${[...Array(7)].map((_, i) => `<line x1="${-24 + i * 8}" y1="-16" x2="${-24 + i * 8}" y2="16" class="fin"/>`).join("")}<text y="28" text-anchor="middle" class="mini">${ccPct.toFixed(0)}%</text></g>`;
+        return `<g class="icon-coil cool"><rect x="-30" y="-22" width="60" height="44" rx="4" class="coil-frame"/>${[...Array(7)].map((_, i) => `<line x1="${-24 + i * 8}" y1="-16" x2="${-24 + i * 8}" y2="16" class="fin"/>`).join("")}</g>`;
       case "coil_heat":
       case "reheat":
         return `<g class="icon-coil heat"><rect x="-24" y="-18" width="48" height="36" rx="3" class="coil-frame"/>${[...Array(5)].map((_, i) => `<line x1="${-18 + i * 8}" y1="-12" x2="${-18 + i * 8}" y2="12" class="fin"/>`).join("")}</g>`;
@@ -51,10 +50,29 @@
     if (kind === "damper") return "east";
     if (kind === "mixing_box") return "south";
     if (kind === "sensor") return "south";
-    if (kind === "vav" || kind === "reheat" || kind === "valve" || kind === "valve_2way") return "below";
-    if (kind === "boiler" || kind === "pump" || kind === "fan" || kind === "header") return "below";
+    if (kind === "vav") return "east";
+    if (kind === "reheat") return "below";
+    if (kind === "valve" || kind === "valve_2way") return "east";
+    if (kind === "boiler" || kind === "pump" || kind === "fan") return "below";
+    if (kind === "header") return "east";
     return "below";
   }
+
+  const ICON_BOUNDS = {
+    fan: { x: -40, y: -36, w: 80, h: 44 },
+    pump: { x: -40, y: -32, w: 74, h: 58 },
+    boiler: { x: -32, y: -26, w: 64, h: 52 },
+    coil_cool: { x: -30, y: -22, w: 60, h: 44 },
+    coil_heat: { x: -24, y: -18, w: 48, h: 36 },
+    reheat: { x: -24, y: -18, w: 48, h: 36 },
+    damper: { x: -22, y: -12, w: 44, h: 24 },
+    valve: { x: -16, y: -16, w: 32, h: 32 },
+    valve_2way: { x: -16, y: -16, w: 32, h: 32 },
+    vav: { x: -26, y: -18, w: 52, h: 36 },
+    sensor: { x: -20, y: -20, w: 40, h: 40 },
+    mixing_box: { x: -34, y: -26, w: 68, h: 52 },
+    default: { x: -28, y: -20, w: 56, h: 40 },
+  };
 
   function badgeGroup(n, pts, design) {
     const specs = (n.readouts || [])
@@ -89,8 +107,12 @@
         lx = -24;
         ly = 0;
       }
+      const drawLeader = n.kind !== "boiler" && n.kind !== "pump";
+      const leader = drawLeader
+        ? `<line class="badge-leader" x1="${lx}" y1="${ly}" x2="${ox + badgeW / 2}" y2="${oy + bh / 2}" />`
+        : "";
       parts.push(
-        `<line class="badge-leader" x1="${lx}" y1="${ly}" x2="${ox + badgeW / 2}" y2="${oy + bh / 2}" />`,
+        leader +
         `<g class="value-badge" transform="translate(${ox}, ${oy})">` +
           `<rect x="0" y="0" width="${badgeW}" height="${bh}" rx="5" class="badge-bg"/>` +
           `<text class="badge-lbl" x="5" y="13">${f.label}</text>` +
@@ -173,10 +195,14 @@
       g.setAttribute("class", "schem-node" + glow);
       g.setAttribute("transform", `translate(${n.x}, ${n.y})`);
       g.dataset.nodeId = n.id;
+      g.dataset.nodeKind = n.kind;
       const graphic = equipmentGraphic(n.kind, n, pts);
       const badges = badgeGroup(n, pts, design);
-      const lblY = n.kind === "vav" || n.kind === "reheat" ? -48 : -42;
-      g.innerHTML = `${graphic}<text class="lbl" y="${lblY}" text-anchor="middle">${n.label}</text>${badges}`;
+      let labelMarkup = `<text class="lbl" y="${n.kind === "vav" || n.kind === "reheat" ? -48 : -42}" text-anchor="middle">${n.label}</text>`;
+      if (n.kind === "pump") {
+        labelMarkup = `<text class="lbl" x="-54" y="4" text-anchor="end">${n.label}</text>`;
+      }
+      g.innerHTML = `${graphic}${labelMarkup}${badges}`;
       nodeG.appendChild(g);
     });
     content.appendChild(nodeG);
@@ -214,6 +240,20 @@
     return { x: m ? Number(m[1]) : 0, y: m ? Number(m[2] || 0) : 0 };
   }
 
+  function iconRootBox(node) {
+    const kind = node.dataset.nodeKind || "default";
+    const box = ICON_BOUNDS[kind] || ICON_BOUNDS.default;
+    const pos = parseTranslate(node);
+    return {
+      xmin: pos.x + box.x,
+      xmax: pos.x + box.x + box.w,
+      ymin: pos.y + box.y,
+      ymax: pos.y + box.y + box.h,
+      id: node.dataset.nodeId || "",
+      kind: "icon",
+    };
+  }
+
   function badgeRootBox(_svg, badge) {
     const node = badge.closest(".schem-node");
     if (!node) return null;
@@ -237,10 +277,35 @@
     return !(a.xmax <= b.xmin || b.xmax <= a.xmin || a.ymax <= b.ymin || b.ymax <= a.ymin);
   }
 
+  function zoneFromNodeId(id) {
+    const m = String(id).match(/(SPACE\d+-\d+)/);
+    return m ? m[1] : "";
+  }
+
+  function badgeOverlapsIcon(badge, icon) {
+    if (!boxesIntersect(badge, icon)) return false;
+    if (badge.id === icon.id) {
+      if (badge.ymin >= icon.ymax - 2) return false;
+      if (badge.xmin >= icon.xmax - 2) return false;
+      if (badge.xmax <= icon.xmin + 2) return false;
+      return true;
+    }
+    const z = zoneFromNodeId(badge.id);
+    if (!z || zoneFromNodeId(icon.id) !== z) return false;
+    const pair =
+      (badge.id.startsWith("vav-") && icon.id.startsWith("rh-")) ||
+      (badge.id.startsWith("rhv-") && icon.id.startsWith("rhcoil-"));
+    return pair;
+  }
+
   function verifyBadges(svg, pad = 6) {
     const vb = svg.viewBox.baseVal;
     const boxes = [];
-    const failures = { outOfView: [], intersections: [] };
+    const failures = { outOfView: [], intersections: [], iconHits: [] };
+    const icons = [];
+    svg.querySelectorAll(".schem-node").forEach((node) => {
+      icons.push(iconRootBox(node));
+    });
     svg.querySelectorAll(".value-badge").forEach((badge) => {
       const b = badgeRootBox(svg, badge, vb);
       if (b) boxes.push(b);
@@ -260,12 +325,21 @@
           failures.intersections.push({ a: boxes[i].id, b: boxes[j].id });
         }
       }
+      icons.forEach((icon) => {
+        if (badgeOverlapsIcon(boxes[i], icon)) {
+          failures.iconHits.push({ badge: boxes[i].id, icon: icon.id });
+        }
+      });
     }
     return {
-      ok: failures.outOfView.length === 0 && failures.intersections.length === 0,
+      ok:
+        failures.outOfView.length === 0 &&
+        failures.intersections.length === 0 &&
+        failures.iconHits.length === 0,
       count: boxes.length,
       outOfView: failures.outOfView.slice(0, 6),
       intersections: failures.intersections.slice(0, 8),
+      iconHits: failures.iconHits.slice(0, 10),
     };
   }
 
