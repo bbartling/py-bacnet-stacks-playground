@@ -49,6 +49,22 @@ class RdfModel:
     equipment: dict[str, RdfEquipment]
     points: dict[str, RdfPoint]
     feeds: list[tuple[str, str]]
+    climate_zone: str = ""
+    vav_terminal_count: int = 0
+    floor_area_sqft: float | None = None
+
+    def site_metadata(self) -> dict[str, Any]:
+        sqft = self.floor_area_sqft
+        if sqft is None and self.floor_area_m2:
+            sqft = round(self.floor_area_m2 * 10.7639)
+        return {
+            "building_uri": self.building_uri,
+            "building_label": self.building_label,
+            "floor_area_m2": self.floor_area_m2,
+            "floor_area_sqft": sqft,
+            "climate_zone": self.climate_zone or None,
+            "vav_terminal_count": self.vav_terminal_count or None,
+        }
 
     def equipment_tree(self) -> dict[str, Any]:
         def node(uri: str) -> dict[str, Any]:
@@ -103,6 +119,14 @@ def load_rdf(path: Path | None = None) -> RdfModel:
         break
 
     floor_area_m2 = _literal_float(g, building, EX.grossAreaM2) or 3158.7
+    floor_area_sqft = _literal_float(g, building, EX.floorArea)
+    climate_zone = ""
+    vav_count = 0
+    for _s, _p, o in g.triples((building, EX.climateZone, None)):
+        climate_zone = str(o)
+    vav_lit = _literal_float(g, building, EX.vavTerminalCount)
+    if vav_lit is not None:
+        vav_count = int(vav_lit)
 
     equipment: dict[str, RdfEquipment] = {}
     points: dict[str, RdfPoint] = {}
@@ -188,6 +212,9 @@ def load_rdf(path: Path | None = None) -> RdfModel:
         equipment=equipment,
         points=points,
         feeds=feeds,
+        climate_zone=climate_zone,
+        vav_terminal_count=vav_count,
+        floor_area_sqft=floor_area_sqft,
     )
 
 

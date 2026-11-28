@@ -33,7 +33,7 @@ FAULT_CATALOG: dict[str, dict[str, str]] = {
 class SimRuntime:
     bundle_path: str
     idx: int = 0
-    paused: bool = True
+    paused: bool = False
     speed: float = 1.0
     mode: str = "auto"
     lab_mode: str = "guided"
@@ -294,6 +294,8 @@ class SimRuntime:
             "functional_tests": self.functional_evidence,
             "permissives": self._permissives(),
             "equipment_tree": self._bundle.get("equipment_tree"),
+            "site_meta": self._bundle.get("site_meta"),
+            "pid_bindings": self._bundle.get("pid_bindings") or [],
             "claim": self._bundle.get("claim"),
             "openfdd": self._bundle.get("openfdd"),
         }

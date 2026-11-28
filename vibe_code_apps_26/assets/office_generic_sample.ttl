@@ -15,7 +15,7 @@ ex:ACME_Building a brick:Building ;
     ex:climateZone "ASHRAE CZ6A" ;
     ex:vavTerminalCount "36" ;
     ex:openfddRelease "5.0.22" ;
-    brick:hasPart ex:Floor_1, ex:Floor_2 .
+    brick:hasPart ex:AHU_Roof_1, ex:Boiler_HW, ex:Floor_1, ex:Floor_2 .
 
 ex:ACME_Site a brick:Site ;
     rdfs:label "ACME Site"@en .
@@ -29,12 +29,13 @@ ex:Floor_2 a brick:Floor ;
     brick:hasPart ex:Zone_F2_Perim_N, ex:Zone_F2_Perim_E, ex:Zone_F2_Core .
 
 ex:Boiler_HW a brick:Boiler ;
-    rdfs:label "ACME gas boiler — HW reheat"@en ;
+    rdfs:label "Gas boiler — HW reheat"@en ;
+    brick:hasPart ex:Pump_HW ;
     brick:feeds ex:Pump_HW ;
     ex:ofddRoleEquipment "boiler" .
 
 ex:Pump_HW a brick:Pump ;
-    rdfs:label "ACME HW secondary pump"@en ;
+    rdfs:label "HW secondary pump"@en ;
     brick:feeds ex:AHU_Roof_1 ;
     brick:hasPoint ex:P_PumpCmd, ex:P_PumpStat, ex:P_HW_SupplyT, ex:P_HW_ReturnT .
 

@@ -52,6 +52,23 @@ def _column_for_point(df: pd.DataFrame, pt) -> str | None:
     return None
 
 
+def _pid_bindings_from_model(model: RdfModel) -> list[dict[str, str]]:
+    """Map P&ID live-value elements to Open-FDD role ids (data-driven)."""
+    role_to_pid = {
+        "outdoor_air_intake_temperature": "pid-OA",
+        "mixed_air_temperature": "pid-MAT",
+        "discharge_air_temperature": "pid-DAT",
+        "discharge_air_static_pressure": "pid-SAP",
+        "supply_fan_command": "pid-FAN",
+        "chilled_water_pump_command": "pid-PUMP",
+        "boiler_operating_status": "pid-BOILER",
+    }
+    out: list[dict[str, str]] = []
+    for role, el_id in role_to_pid.items():
+        out.append({"element_id": el_id, "role": role, "unit_kind": "temp" if "temperature" in role else "other"})
+    return out
+
+
 def build_curves(inv: dict[str, Any], model: RdfModel) -> dict[str, Any]:
     design = fan_design_from_inventory(inv, "SUPPLY FAN 1")
     flow = design.get("design_flow_m3s") or 2.5
@@ -227,7 +244,9 @@ def build_lab_bundle(
             "floor_area_m2": model.floor_area_m2,
             "rdf_path": str(rdf_path or PACKAGE_ROOT / "assets" / "office_generic_sample.ttl"),
         },
+        "site_meta": model.site_metadata(),
         "equipment_tree": model.equipment_tree(),
+        "pid_bindings": _pid_bindings_from_model(model),
         "sizing_inventory": inv,
         "design_values": {
             "ahu_supply_fan_design_m3s": fan_design_from_inventory(inv, "SUPPLY FAN 1").get("design_flow_m3s") or 2.55,

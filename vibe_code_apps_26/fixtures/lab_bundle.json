@@ -18,6 +18,183 @@
     "points": [],
     "children": [
       {
+        "uri": "https://example.lab/vibe26/generic-office#AHU_Roof_1",
+        "label": "RTU-VAV-01",
+        "type": "RoofTop_AHU",
+        "energyplus_zone": null,
+        "points": [
+          {
+            "uri": "https://example.lab/vibe26/generic-office#P_DischAirTemp",
+            "label": "Discharge air temperature",
+            "role": "discharge_air_temperature",
+            "unit": "",
+            "energyplus_key": "AHU-1 PACKAGEDVAV SUPPLY FAN OUTLET",
+            "energyplus_variable": "System Node Temperature",
+            "energyplus_zone": "",
+            "design_value_si": null
+          },
+          {
+            "uri": "https://example.lab/vibe26/generic-office#P_DischAirTempSp",
+            "label": "P_DischAirTempSp",
+            "role": "discharge_air_temperature_setpoint",
+            "unit": "",
+            "energyplus_key": "",
+            "energyplus_variable": "",
+            "energyplus_zone": "",
+            "design_value_si": 12.8
+          },
+          {
+            "uri": "https://example.lab/vibe26/generic-office#P_SupplyFanCmd",
+            "label": "P_SupplyFanCmd",
+            "role": "supply_fan_command",
+            "unit": "",
+            "energyplus_key": "",
+            "energyplus_variable": "",
+            "energyplus_zone": "",
+            "design_value_si": null
+          },
+          {
+            "uri": "https://example.lab/vibe26/generic-office#P_SupplyFanStat",
+            "label": "P_SupplyFanStat",
+            "role": "supply_fan_operating_status",
+            "unit": "",
+            "energyplus_key": "",
+            "energyplus_variable": "",
+            "energyplus_zone": "",
+            "design_value_si": null
+          },
+          {
+            "uri": "https://example.lab/vibe26/generic-office#P_SupplyFlow",
+            "label": "P_SupplyFlow",
+            "role": "discharge_air_volume_flow_rate",
+            "unit": "",
+            "energyplus_key": "",
+            "energyplus_variable": "",
+            "energyplus_zone": "",
+            "design_value_si": null
+          },
+          {
+            "uri": "https://example.lab/vibe26/generic-office#P_DuctStatic",
+            "label": "P_DuctStatic",
+            "role": "discharge_air_static_pressure",
+            "unit": "",
+            "energyplus_key": "",
+            "energyplus_variable": "",
+            "energyplus_zone": "",
+            "design_value_si": null
+          },
+          {
+            "uri": "https://example.lab/vibe26/generic-office#P_OaDamper",
+            "label": "P_OaDamper",
+            "role": "outdoor_air_intake_damper_position",
+            "unit": "",
+            "energyplus_key": "",
+            "energyplus_variable": "",
+            "energyplus_zone": "",
+            "design_value_si": null
+          },
+          {
+            "uri": "https://example.lab/vibe26/generic-office#P_MixedAirTemp",
+            "label": "P_MixedAirTemp",
+            "role": "mixed_air_temperature",
+            "unit": "",
+            "energyplus_key": "",
+            "energyplus_variable": "",
+            "energyplus_zone": "",
+            "design_value_si": null
+          },
+          {
+            "uri": "https://example.lab/vibe26/generic-office#P_ReturnAirTemp",
+            "label": "P_ReturnAirTemp",
+            "role": "return_air_temperature",
+            "unit": "",
+            "energyplus_key": "",
+            "energyplus_variable": "",
+            "energyplus_zone": "",
+            "design_value_si": null
+          },
+          {
+            "uri": "https://example.lab/vibe26/generic-office#P_Oat",
+            "label": "P_Oat",
+            "role": "outdoor_air_intake_temperature",
+            "unit": "",
+            "energyplus_key": "",
+            "energyplus_variable": "",
+            "energyplus_zone": "",
+            "design_value_si": null
+          },
+          {
+            "uri": "https://example.lab/vibe26/generic-office#P_BoilerStat",
+            "label": "P_BoilerStat",
+            "role": "boiler_operating_status",
+            "unit": "",
+            "energyplus_key": "",
+            "energyplus_variable": "",
+            "energyplus_zone": "",
+            "design_value_si": null
+          }
+        ],
+        "children": []
+      },
+      {
+        "uri": "https://example.lab/vibe26/generic-office#Boiler_HW",
+        "label": "Gas boiler \u2014 HW reheat",
+        "type": "Boiler",
+        "energyplus_zone": null,
+        "points": [],
+        "children": [
+          {
+            "uri": "https://example.lab/vibe26/generic-office#Pump_HW",
+            "label": "HW secondary pump",
+            "type": "Pump",
+            "energyplus_zone": null,
+            "points": [
+              {
+                "uri": "https://example.lab/vibe26/generic-office#P_PumpCmd",
+                "label": "P_PumpCmd",
+                "role": "chilled_water_pump_command",
+                "unit": "",
+                "energyplus_key": "",
+                "energyplus_variable": "",
+                "energyplus_zone": "",
+                "design_value_si": null
+              },
+              {
+                "uri": "https://example.lab/vibe26/generic-office#P_PumpStat",
+                "label": "P_PumpStat",
+                "role": "pump_operating_status",
+                "unit": "",
+                "energyplus_key": "",
+                "energyplus_variable": "",
+                "energyplus_zone": "",
+                "design_value_si": null
+              },
+              {
+                "uri": "https://example.lab/vibe26/generic-office#P_HW_SupplyT",
+                "label": "P_HW_SupplyT",
+                "role": "supply_hot_water_temperature",
+                "unit": "",
+                "energyplus_key": "",
+                "energyplus_variable": "",
+                "energyplus_zone": "",
+                "design_value_si": null
+              },
+              {
+                "uri": "https://example.lab/vibe26/generic-office#P_HW_ReturnT",
+                "label": "P_HW_ReturnT",
+                "role": "return_hot_water_temperature",
+                "unit": "",
+                "energyplus_key": "",
+                "energyplus_variable": "",
+                "energyplus_zone": "",
+                "design_value_si": null
+              }
+            ],
+            "children": []
+          }
+        ]
+      },
+      {
         "uri": "https://example.lab/vibe26/generic-office#Floor_1",
         "label": "Level 1",
         "type": "Floor",
@@ -32418,5 +32595,50 @@
       "representative_period": "2017-01-06 (1440 min)",
       "eplus_timestep_note": "Upsampled from SQL zone timesteps to 1 min for replay; regenerate IDF with 60 timesteps/hour for native 1-min output."
     }
-  }
+  },
+  "site_meta": {
+    "building_uri": "https://example.lab/vibe26/generic-office#ACME_Building",
+    "building_label": "ACME Building",
+    "floor_area_m2": 3158.7,
+    "floor_area_sqft": 34000.0,
+    "climate_zone": "ASHRAE CZ6A",
+    "vav_terminal_count": 36
+  },
+  "pid_bindings": [
+    {
+      "element_id": "pid-OA",
+      "role": "outdoor_air_intake_temperature",
+      "unit_kind": "temp"
+    },
+    {
+      "element_id": "pid-MAT",
+      "role": "mixed_air_temperature",
+      "unit_kind": "temp"
+    },
+    {
+      "element_id": "pid-DAT",
+      "role": "discharge_air_temperature",
+      "unit_kind": "temp"
+    },
+    {
+      "element_id": "pid-SAP",
+      "role": "discharge_air_static_pressure",
+      "unit_kind": "other"
+    },
+    {
+      "element_id": "pid-FAN",
+      "role": "supply_fan_command",
+      "unit_kind": "other"
+    },
+    {
+      "element_id": "pid-PUMP",
+      "role": "chilled_water_pump_command",
+      "unit_kind": "other"
+    },
+    {
+      "element_id": "pid-BOILER",
+      "role": "boiler_operating_status",
+      "unit_kind": "other"
+    }
+  ]
 }

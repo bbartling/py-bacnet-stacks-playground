@@ -23,14 +23,27 @@ html[data-reduced-motion="true"] * { animation: none !important; transition: non
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, sans-serif; }
 .mono { font-family: var(--mono); }
 .sim-tag { color: var(--amber); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
-.hdr {
-  display: grid; grid-template-columns: 1fr auto; gap: 12px;
-  padding: 10px 14px; border-bottom: 1px solid var(--line);
+.hdr-compact {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+  padding: 8px 14px; border-bottom: 1px solid var(--line);
   background: linear-gradient(180deg, #101825, #0a0e14);
 }
-.hdr h1 { margin: 0; font-size: 1.05rem; font-weight: 600; }
-.hdr .sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
-.ctrl-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.hdr-brand { display: flex; align-items: baseline; gap: 10px; flex: 1 1 280px; min-width: 0; }
+.hdr-brand h1 { margin: 0; font-size: 1rem; font-weight: 600; white-space: nowrap; }
+.hdr-meta { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.hdr-pills { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 200px; }
+.sim-clock { color: var(--teal); font-size: 11px; }
+.ctrl-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-left: auto; }
+.caption { font-size: 11px; color: var(--muted); margin: 0 0 6px; }
+.curve-src { font-size: 10px; color: var(--muted); }
+.tree-root { max-height: 520px; overflow: auto; font-size: 12px; }
+.pid .eq-box.state-live { stroke: var(--teal); stroke-width: 1.5; }
+.pid .eq-box.state-cool { stroke: #38bdf8; }
+.pid .eq-box.state-heat { stroke: #f472b6; }
+.pid .eq-box.state-warn { stroke: var(--warn); }
+.pid .eq-box.state-bad { stroke: var(--bad); filter: url(#glow-good); }
+.detail-panel { font-size: 12px; min-height: 48px; }
+.trend.wide { width: 100%; }
 .ctrl-bar label, .ctrl-bar select, .ctrl-bar button { font-size: 12px; }
 select, button, input[type="range"] { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; }
 button { cursor: pointer; }

@@ -125,7 +125,7 @@
   function renderTree(node, parent) {
     const ul = document.createElement("ul");
     const li = document.createElement("li");
-    li.textContent = node.label + " · " + (node.type || "");
+    li.textContent = `${node.label} · ${node.type || "?"}`;
     ul.appendChild(li);
     (node.children || []).forEach((ch) => {
       const sub = document.createElement("ul");
@@ -135,22 +135,47 @@
     parent.appendChild(ul);
   }
 
+  function collectVavFromTree(node, out, seen) {
+    if (!node) return out;
+    if (node.type === "VAV_Box") {
+      const zpt = (node.points || []).find((p) => p.role === "zone_air_temperature");
+      const zn = (zpt && zpt.energyplus_zone) || node.energyplus_zone;
+      const key = zn || node.uri;
+      if (zn && !seen.has(key)) {
+        seen.add(key);
+        out.push({ label: node.label, zone: zn });
+      }
+    }
+    (node.children || []).forEach((ch) => collectVavFromTree(ch, out, seen));
+    return out;
+  }
+
+  function renderSiteHeader() {
+    const m = state.site_meta || {};
+    if ($("hdr-title")) $("hdr-title").textContent = m.building_label || state.claim || "Building sim";
+    const parts = [];
+    if (m.climate_zone) parts.push(String(m.climate_zone).replace(/^ASHRAE\s*/i, "CZ"));
+    if (m.floor_area_sqft) parts.push(`~${Math.round(m.floor_area_sqft).toLocaleString()} ft²`);
+    if (m.vav_terminal_count) parts.push(`${m.vav_terminal_count} VAV`);
+    if ($("hdr-meta")) $("hdr-meta").textContent = parts.join(" · ");
+    const cap = $("vav-caption");
+    if (cap && m.vav_terminal_count) {
+      const n = collectVavFromTree(state.equipment_tree, [], new Set()).length;
+      cap.textContent = `${m.vav_terminal_count} VAV terminals · ${n} zone surrogates in replay`;
+    }
+  }
+
   function renderVavGrid(pts) {
     const grid = $("vav-grid");
     grid.innerHTML = "";
-    const zones = [
-      ["L1 Perim N", "SPACE1-1"],
-      ["L1 Perim E", "SPACE2-1"],
-      ["L1 Core", "SPACE3-1"],
-      ["L2 Perim N", "SPACE4-1"],
-      ["L2 Perim E", "SPACE5-1"],
-      ["L2 Core", "SPACE5-1"],
-    ];
+    const seen = new Set();
+    const zones = [];
+    collectVavFromTree(state.equipment_tree, zones, seen);
     const design = (state.fan_curve && state.fan_curve.design) || {};
     const designFlow = design.design_flow_m3s || 0.45;
-    zones.forEach(([label, zn]) => {
+    zones.forEach(({ label, zone: zn }) => {
       const tile = document.createElement("div");
-      const zt = pts["zone:" + zn] ?? pts['zone_air_temperature@SPACE3-1']||pts.zone_air_temperature;
+      const zt = pts["zone:" + zn] ?? pts["zone_air_temperature@" + zn] ?? pts.zone_air_temperature;
       const flow = pts["discharge_air_volume_flow_rate@" + zn] ?? pts["vav_flow:" + zn] ?? pts.discharge_air_volume_flow_rate ?? 0;
       const pct = Math.min(100, (flow / designFlow) * 100);
       let cls = "vav-tile";
@@ -261,7 +286,8 @@
     ctx.stroke();
     const pop = state.pump_operating_point || {};
     const flow = pop.flow_m3s ?? (state.points.hw_loop_flow_m3s || 0);
-    const head = pop.head_pa ?? (pump.design && pump.design.design_head_pa * (pop.pump_command || 0.5) ** 2) ?? 0;
+    const designHead = (pump.design && pump.design.design_head_pa) || 0;
+    const head = pop.head_pa ?? designHead * (pop.pump_command || 0.5) ** 2;
     if (head > 0) {
       ctx.fillStyle = "#fbbf24";
       ctx.beginPath();
@@ -272,6 +298,7 @@
 
   function drawTrends() {
     const canvas = $("chart-trends");
+    if (!canvas) return;
     const ctx = canvas.getContext("2d");
     const w = canvas.width;
     const h = canvas.height;
@@ -334,6 +361,7 @@
   function renderFaults() {
     const grid = $("fault-grid");
     if (!grid) return;
+    if (!state) return;
     grid.innerHTML = "";
     const cat = state.fault_catalog || {};
     Object.entries(cat).forEach(([id, meta]) => {
@@ -353,7 +381,7 @@
     const box = $("hmi-readouts");
     box.innerHTML = [
       ["DAT", fmtTemp(pts.discharge_air_temperature)],
-      ["SAT SP", fmtTemp(pts.discharge_air_temperature_sp)],
+      ["SAT SP", fmtTemp(pts.discharge_air_temperature_setpoint)],
       ["SAP", fmtPress(pts.discharge_air_static_pressure)],
       ["Fan", (((pts.supply_fan_command||0)*100 || 0).toFixed(1)) + "%"],
       ["Supply flow", fmtFlow(pts.discharge_air_volume_flow_rate)],
@@ -365,26 +393,40 @@
 
   function render() {
     if (!state) return;
-    const pts = state.points || {};
-    renderPills();
-    renderAlarmBanner();
-    renderPid(pts);
-    renderVavGrid(pts);
-    drawFanCurve();
-    drawPumpCurve();
-    drawTrends();
-    renderAlarms("alarm-console");
-    renderAlarms("hmi-alarms");
-    renderFaults();
-    renderHmi(pts);
-    $("perf-json").textContent = JSON.stringify(
-      { idx: state.idx, speed: state.speed, faults: state.faults_active, alarm_count: (state.alarms || []).length },
-      null,
-      2
-    );
-    const root = $("tree-root");
-    if (root && state.equipment_tree && !root.childNodes.length) {
-      renderTree(state.equipment_tree, root);
+    try {
+      const pts = state.points || {};
+      renderSiteHeader();
+      renderPills();
+      renderAlarmBanner();
+      renderPid(pts);
+      renderVavGrid(pts);
+      drawFanCurve();
+      drawPumpCurve();
+      drawTrends();
+      renderAlarms("alarm-console");
+      const hmiAlarms = $("hmi-alarms");
+      if (hmiAlarms) renderAlarms("hmi-alarms");
+      renderFaults();
+      const hmi = $("hmi-readouts");
+      if (hmi) renderHmi(pts);
+      const perf = $("perf-json");
+      if (perf) {
+        perf.textContent = JSON.stringify(
+          { idx: state.idx, speed: state.speed, faults: state.faults_active, alarm_count: (state.alarms || []).length },
+          null,
+          2
+        );
+      }
+      const root = $("tree-root");
+      if (root && state.equipment_tree) {
+        root.innerHTML = "";
+        renderTree(state.equipment_tree, root);
+      }
+      const live = pts.outdoor_air_intake_temperature != null && pts.discharge_air_temperature != null;
+      document.body.dataset.simLive = live ? "1" : "0";
+    } catch (e) {
+      window.VIBE26_RENDER_ERROR = (e && e.stack) || String(e);
+      throw e;
     }
   }
 
@@ -473,8 +515,8 @@
     });
 
     $("ctl-mode").onchange = () => control({ mode: $("ctl-mode").value });
-    $("ctl-lab").onchange = () => control({ lab_mode: $("ctl-lab").value });
-    $("ctl-role").onchange = () => control({ role: $("ctl-role").value });
+    if ($("ctl-lab")) $("ctl-lab").onchange = () => control({ lab_mode: $("ctl-lab").value });
+    if ($("ctl-role")) $("ctl-role").onchange = () => control({ role: $("ctl-role").value });
     $("ctl-units").onchange = () => control({ units: $("ctl-units").value }).then(render);
     $("ctl-speed").oninput = () => {
       $("speed-label").textContent = $("ctl-speed").value + "×";
@@ -483,13 +525,11 @@
     $("btn-pause").onclick = () => control({ paused: true, speed: 0 });
     $("btn-1x").onclick = () => control({ paused: false, speed: 1 });
     $("btn-10x").onclick = () => control({ paused: false, speed: 10 });
-    $("btn-60x").onclick = () => control({ paused: false, speed: 60 });
+    if ($("btn-60x")) $("btn-60x").onclick = () => control({ paused: false, speed: 60 });
     $("btn-step").onclick = () => control({ mode: "step", paused: false }).then(() => api("/api/sim/tick", { method: "POST" })).then(refresh);
-    $("btn-jump").onclick = () => control({ idx: (state.idx || 0) + 6 }).then(refresh);
-    $("btn-undo").onclick = () => api("/api/sim/undo", { method: "POST" }).then(refresh);
-    $("chk-contrast").onchange = (e) => document.documentElement.setAttribute("data-contrast", e.target.checked ? "high" : "normal");
-    $("chk-motion").onchange = (e) => document.documentElement.setAttribute("data-reduced-motion", e.target.checked ? "true" : "false");
-    $("btn-export-log").onclick = async () => {
+    if ($("btn-jump")) $("btn-jump").onclick = () => control({ idx: (state.idx || 0) + 6 }).then(refresh);
+    if ($("btn-undo")) $("btn-undo").onclick = () => api("/api/sim/undo", { method: "POST" }).then(refresh);
+    if ($("btn-export-log")) $("btn-export-log").onclick = async () => {
       const log = await api("/api/sim/session-log");
       const blob = new Blob([JSON.stringify(log, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
@@ -516,17 +556,37 @@
     });
   }
 
+  async function waitUntilLive(maxMs) {
+    const end = Date.now() + maxMs;
+    while (Date.now() < end) {
+      await refresh();
+      const pts = state.points || {};
+      if (pts.outdoor_air_intake_temperature != null && pts.discharge_air_temperature != null) return true;
+      await api("/api/sim/tick?steps=8", { method: "POST" }).catch(() => {});
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    return false;
+  }
+
   async function boot() {
     bindUi();
     const tab = new URLSearchParams(location.search).get("tab");
-    if (tab) {
-      document.querySelector(`.tab[data-tab="${tab}"]`)?.click();
-    }
-    await control({ paused: false, speed: 1, mode: "auto" });
+    await control({ paused: false, speed: 2, mode: "auto" });
     await refresh();
-    poll = setInterval(refresh, 1000);
-    window.addEventListener("error", (e) => console.warn("vibe26:", e.message));
   }
 
-  boot().catch(console.error);
+  window.vibe26Refresh = refresh;
+  window.vibe26Boot = async () => {
+    await boot();
+    const tab = new URLSearchParams(location.search).get("tab");
+    if (tab) document.querySelector(`.tab[data-tab="${tab}"]`)?.click();
+    poll = setInterval(refresh, 800);
+    await refresh();
+    window.VIBE26_READY = true;
+  };
+
+  vibe26Boot().catch((e) => {
+    console.error("vibe26 boot failed", e);
+    window.VIBE26_BOOT_ERROR = String(e);
+  });
 })();
