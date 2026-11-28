@@ -1,7 +1,9 @@
-"""FastAPI dashboard + lab bundle replay."""
+"""FastAPI dashboard + interactive sim API."""
 
 from __future__ import annotations
 
+import threading
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -11,21 +13,61 @@ from pydantic import BaseModel, Field
 
 from .export_lab import load_lab_bundle
 from .fdd_rules import run_all_rules
+from .hook_runner import BUILTIN_HOOKS, evaluate_builtin_hooks
+from .missions import COMMISSIONING_CHECKS, MISSIONS, run_missions
+from .sim_engine import SimRuntime
 
 STATIC_DIR = Path(__file__).resolve().parents[2] / "static"
 
 
 class WriteSimBody(BaseModel):
-    rdf_point_uri: str
+    key: str
     value: float
-    priority: int = Field(default=8, ge=1, le=16)
 
 
-def create_app(bundle_path: Path | None = None) -> FastAPI:
+class FaultBody(BaseModel):
+    fault_id: str
+    active: bool = True
+
+
+class AlarmBody(BaseModel):
+    alarm_id: str
+
+
+class ControlBody(BaseModel):
+    paused: bool | None = None
+    speed: float | None = Field(default=None, ge=0.25, le=60)
+    mode: str | None = None
+    lab_mode: str | None = None
+    role: str | None = None
+    units: str | None = None
+    idx: int | None = None
+
+
+def create_app(bundle_path: Path | None = None, *, auto_tick: bool = True) -> FastAPI:
     path = bundle_path or Path(__file__).resolve().parents[2] / "fixtures" / "lab_bundle.json"
-    app = FastAPI(title="Vibe 26 RDF EnergyPlus Lab", version="0.1.0")
+    runtime = SimRuntime(bundle_path=str(path))
+    runtime.load()
+    ticker_stop = threading.Event()
+
+    def ticker_loop() -> None:
+        while not ticker_stop.is_set():
+            if not runtime.paused and runtime.mode == "auto":
+                steps = max(1, int(runtime.speed))
+                runtime.tick(steps)
+            ticker_stop.wait(1.0 / max(runtime.speed, 0.25))
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        if auto_tick:
+            th = threading.Thread(target=ticker_loop, daemon=True)
+            th.start()
+        yield
+        ticker_stop.set()
+
+    app = FastAPI(title="Vibe 26 RDF EnergyPlus Lab", version="0.2.0", lifespan=lifespan)
+    app.state.runtime = runtime
     app.state.bundle_path = path
-    app.state._overrides: dict[str, float] = {}
 
     @app.get("/healthz")
     def healthz() -> dict:
@@ -35,19 +77,98 @@ def create_app(bundle_path: Path | None = None) -> FastAPI:
     def get_bundle() -> dict:
         return load_lab_bundle(path)
 
+    @app.get("/api/sim/state")
+    def sim_state() -> dict:
+        return runtime.state()
+
+    @app.post("/api/sim/control")
+    def sim_control(body: ControlBody) -> dict:
+        if body.paused is not None:
+            runtime.paused = body.paused
+        if body.speed is not None:
+            runtime.speed = body.speed
+        if body.mode is not None:
+            runtime.mode = body.mode
+        if body.lab_mode is not None:
+            runtime.lab_mode = body.lab_mode
+        if body.role is not None:
+            runtime.role = body.role
+        if body.units is not None:
+            runtime.units = body.units
+        if body.idx is not None:
+            runtime.idx = body.idx
+        return runtime.state()
+
+    @app.post("/api/sim/tick")
+    def sim_tick(steps: int = 1) -> dict:
+        runtime.tick(steps)
+        return runtime.state()
+
+    @app.post("/api/sim/fault")
+    def sim_fault(body: FaultBody) -> dict:
+        try:
+            runtime.inject_fault(body.fault_id, body.active)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return runtime.state()
+
+    @app.post("/api/sim/write")
+    def sim_write(body: WriteSimBody) -> dict:
+        runtime.write_override(body.key, body.value)
+        return runtime.state()
+
+    @app.post("/api/sim/undo")
+    def sim_undo() -> dict:
+        runtime.undo()
+        return runtime.state()
+
+    @app.post("/api/sim/alarm/ack")
+    def alarm_ack(body: AlarmBody) -> dict:
+        runtime.ack_alarm(body.alarm_id)
+        return runtime.state()
+
+    @app.post("/api/sim/alarm/reset")
+    def alarm_reset(body: AlarmBody) -> dict:
+        runtime.reset_alarm(body.alarm_id)
+        return runtime.state()
+
+    @app.get("/api/sim/session-log")
+    def session_log() -> dict:
+        return {"events": runtime.session_log[-500:]}
+
     @app.get("/api/fdd")
     def get_fdd() -> dict:
         b = load_lab_bundle(path)
         results = run_all_rules(b)
         return {"results": results, "passed": all(r["passed"] for r in results)}
 
-    @app.post("/api/sim/write")
-    def sim_write(body: WriteSimBody) -> dict:
-        """BACnet/UI writes land only on the in-memory replay buffer."""
-        if body.rdf_point_uri not in {s.get("rdf_point_uri") for s in load_lab_bundle(path).get("timeseries", {}).get("series", [])}:
-            raise HTTPException(status_code=404, detail="Unknown RDF point")
-        app.state._overrides[body.rdf_point_uri] = body.value
-        return {"ok": True, "rdf_point_uri": body.rdf_point_uri, "value": body.value, "priority": body.priority}
+    @app.get("/api/missions")
+    def missions() -> dict:
+        rows = run_missions(runtime)
+        return {"missions": MISSIONS, "results": rows, "passed": all(r["passed"] for r in rows)}
+
+    @app.get("/api/commissioning")
+    def commissioning() -> dict:
+        state = runtime.state()
+        pts = state["points"]
+        checklist = []
+        for row in COMMISSIONING_CHECKS:
+            passed = True
+            if row["id"] == "C07":
+                passed = 400 <= (pts.get("ahu_static_pressure") or 0) <= 1200
+            if row["id"] == "C11":
+                passed = runtime._permissives().get("economizer", False)
+            checklist.append({**row, "passed": passed})
+        return {"checks": checklist, "passed": all(c["passed"] for c in checklist)}
+
+    @app.get("/api/hooks")
+    def hooks_catalog() -> dict:
+        return {"hooks": BUILTIN_HOOKS}
+
+    @app.post("/api/hooks/run")
+    def hooks_run() -> dict:
+        results = evaluate_builtin_hooks(runtime.points_by_role())
+        return {"results": results, "passed": all(r["passed"] for r in results)}
 
     @app.get("/")
     def index() -> FileResponse:

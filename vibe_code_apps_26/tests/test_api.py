@@ -15,4 +15,6 @@ def test_dashboard_api(tmp_path: Path):
     assert body["version"] == "1"
     fdd = client.get("/api/fdd").json()
     assert "results" in fdd
+    sim = client.get("/api/sim/state").json()
+    assert sim["claim"]
     assert client.get("/").status_code == 200

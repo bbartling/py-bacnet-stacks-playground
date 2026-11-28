@@ -15,6 +15,8 @@ vibe26 serve --port 8026
 
 Open http://127.0.0.1:8026/
 
+**Ops Lab UI:** tabbed simulator (P&amp;ID + VAV grid + 4-lane trends), Operator HMI, **Fault Lab** (14 injectable faults), **Commissioning** (14 checks), **Missions/G1–G11**, **Hook validation** (NF-style JS hooks), session log export, Auto/Step/Manual modes, pause **1×/10×/60×**.
+
 ### Full pipeline (needs EnergyPlus 26.x)
 
 ```bash

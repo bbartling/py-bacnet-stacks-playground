@@ -123,6 +123,7 @@ def synthetic_week(model: RdfModel, *, hours: int = 168) -> dict[str, Any]:
     flow = 2.4 + 0.35 * np.sin(2 * np.pi * (t - 10) / 24)
     stamps = [(datetime(2026, 1, 14) + timedelta(hours=i)).isoformat(timespec="minutes") for i in range(hours)]
 
+    mat = 0.35 * oa + 0.65 * (oa + 11.0)
     by_role: dict[str, list[float]] = {
         "ahu_discharge_air_temp": dat.tolist(),
         "ahu_discharge_air_temp_sp": [dat_sp] * hours,
@@ -130,6 +131,8 @@ def synthetic_week(model: RdfModel, *, hours: int = 168) -> dict[str, Any]:
         "ahu_supply_air_flow": flow.tolist(),
         "ahu_supply_fan_speed": (flow / 2.8 * 100.0).tolist(),
         "ahu_outdoor_air_flow": (flow * 0.22).tolist(),
+        "mixed_air_temp": mat.tolist(),
+        "return_air_temp": (oa + 11.0).tolist(),
     }
 
     zones = ["SPACE1-1", "SPACE2-1", "SPACE3-1", "SPACE4-1", "SPACE5-1"]

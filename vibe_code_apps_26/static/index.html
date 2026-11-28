@@ -1,73 +1,118 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-contrast="normal" data-reduced-motion="false">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
-  <title>Vibe 26 — RDF EnergyPlus VAV Lab</title>
+  <title>Vibe 26 Ops Lab — RDF VAV Simulator</title>
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <header>
+  <header class="hdr">
     <div>
-      <div class="badge">Generic office · 100k ft² · SI default</div>
-      <h1>RDF → EnergyPlus VAV simulation lab</h1>
+      <h1><span class="sim-tag">SIM</span> Generic office RTU-VAV · 100k ft²</h1>
+      <div class="sub">RDF/Haystack mapped · SI default · CSP-safe plain JS</div>
+      <div id="status-pills"></div>
     </div>
-    <div class="toolbar">
-      <label><input type="checkbox" id="unit-toggle" /> Imperial display</label>
-      <button type="button" id="btn-play">Replay</button>
+    <div class="ctrl-bar">
+      <label>Mode <select id="ctl-mode"><option value="auto">Auto</option><option value="step">Step</option><option value="manual">Manual Commissioning</option></select></label>
+      <label>Lab <select id="ctl-lab"><option value="guided">Guided</option><option value="working">Working</option><option value="open">Open Lab</option></select></label>
+      <label>Login <select id="ctl-role"><option value="operator">Operator</option><option value="service">Service</option></select></label>
+      <label>Units <select id="ctl-units"><option value="si">SI</option><option value="imperial">Imperial</option><option value="both">Both</option></select></label>
+      <label>Speed <input id="ctl-speed" type="range" min="0.25" max="4" step="0.25" value="1" /> <span id="speed-label" class="mono">1×</span></label>
       <button type="button" id="btn-pause">Pause</button>
-      <span id="sim-clock">—</span>
+      <button type="button" id="btn-1x">1×</button>
+      <button type="button" id="btn-10x">10×</button>
+      <button type="button" id="btn-60x">60×</button>
+      <button type="button" id="btn-step">Step</button>
+      <button type="button" id="btn-jump">Jump +6h</button>
+      <button type="button" id="btn-undo">Undo</button>
+      <label><input type="checkbox" id="chk-contrast" /> High contrast</label>
+      <label><input type="checkbox" id="chk-motion" /> Reduced motion</label>
+      <button type="button" id="btn-export-log">Export session log</button>
+      <span class="mono" id="sim-clock">—</span>
     </div>
   </header>
-  <div class="layout">
-    <aside class="panel" id="panel-tree">
-      <h2>Equipment (RDF)</h2>
-      <div class="tree" id="equip-tree"></div>
-    </aside>
-    <main class="panel" id="panel-main">
-      <h2>AHU / VAV schematic</h2>
-      <svg class="sch" viewBox="0 0 720 360" aria-label="AHU VAV schematic">
-        <rect class="box" x="20" y="120" width="100" height="100" rx="6" />
-        <text class="stitle" x="70" y="150" text-anchor="middle">OA</text>
-        <text class="sval" id="live-OA" x="70" y="175" text-anchor="middle">—</text>
-        <rect class="box" x="150" y="80" width="200" height="180" rx="8" />
-        <text class="stitle" x="250" y="110" text-anchor="middle">RTU-VAV-01</text>
-        <text class="sval" id="live-DAT" x="250" y="140" text-anchor="middle">DAT —</text>
-        <text class="sval" id="live-SAP" x="250" y="165" text-anchor="middle">SAP —</text>
-        <text class="sval" id="live-FLOW" x="250" y="190" text-anchor="middle">Flow —</text>
-        <path class="duct" d="M350 170 H520" />
-        <rect class="box" x="520" y="60" width="90" height="55" rx="4" />
-        <text class="stitle" x="565" y="85" text-anchor="middle">VAV L1N</text>
-        <text class="sval" id="live-Z1" x="565" y="105" text-anchor="middle">—</text>
-        <rect class="box" x="520" y="130" width="90" height="55" rx="4" />
-        <text class="stitle" x="565" y="155" text-anchor="middle">VAV L1E</text>
-        <text class="sval" id="live-Z2" x="565" y="175" text-anchor="middle">—</text>
-        <rect class="box" x="520" y="200" width="90" height="55" rx="4" />
-        <text class="stitle" x="565" y="225" text-anchor="middle">VAV L1C</text>
-        <text class="sval" id="live-Z3" x="565" y="245" text-anchor="middle">—</text>
-        <rect class="box" x="630" y="120" width="70" height="100" rx="4" />
-        <text class="stitle" x="665" y="175" text-anchor="middle">Zones</text>
-      </svg>
-      <div class="chart-row">
-        <div>
-          <h2>Fan: flow vs pressure</h2>
-          <canvas id="chart-fan-p" class="chart" width="400" height="160"></canvas>
-        </div>
-        <div>
-          <h2>Fan: flow vs power</h2>
-          <canvas id="chart-fan-w" class="chart" width="400" height="160"></canvas>
+  <nav class="tabs" id="tabs">
+    <button type="button" class="tab active" data-tab="simulator">Simulator</button>
+    <button type="button" class="tab" data-tab="hmi">Operator HMI</button>
+    <button type="button" class="tab" data-tab="faults">Fault Lab</button>
+    <button type="button" class="tab" data-tab="commissioning">Commissioning</button>
+    <button type="button" class="tab" data-tab="missions">Missions</button>
+    <button type="button" class="tab" data-tab="hooks">Hook validation</button>
+    <button type="button" class="tab" data-tab="principles">Principles</button>
+    <button type="button" class="tab" data-tab="performance">Performance</button>
+  </nav>
+
+  <section class="tab-pane active" id="pane-simulator">
+    <div class="grid-3">
+      <div class="card tree"><h3>RDF equipment tree</h3><div id="tree-root"></div></div>
+      <div class="card">
+        <h3>Interactive P&amp;ID — AHU + VAV grid</h3>
+        <svg class="pid" viewBox="0 0 920 420" aria-label="AHU PID">
+          <g class="hotspot" data-id="OA">
+            <rect x="20" y="170" width="70" height="70" fill="#121820" stroke="#243044" />
+            <text x="55" y="198" text-anchor="middle" fill="#7d93ad" font-size="11">OA</text>
+            <text id="pid-OA" x="55" y="220" text-anchor="middle" fill="#2dd4bf" font-size="11">—</text>
+          </g>
+          <rect x="110" y="182" width="45" height="46" fill="#121820" stroke="#243044" />
+          <text x="132" y="210" text-anchor="middle" fill="#7d93ad" font-size="10">OAD</text>
+          <path class="duct-flow" d="M155 205 H205" stroke="#38bdf8" stroke-width="6" fill="none" />
+          <g class="hotspot" data-id="MAH">
+            <rect x="205" y="165" width="85" height="80" fill="#121820" stroke="#243044" />
+            <text x="247" y="192" text-anchor="middle" fill="#dbe7f3" font-size="10">MIXED AIR</text>
+            <text id="pid-MAT" x="247" y="215" text-anchor="middle" fill="#2dd4bf" font-size="11">—</text>
+          </g>
+          <rect x="300" y="182" width="55" height="46" fill="#121820" stroke="#243044" />
+          <text x="327" y="210" text-anchor="middle" fill="#7d93ad" font-size="10">FILT</text>
+          <rect x="365" y="175" width="65" height="60" fill="#121820" stroke="#243044" />
+          <text x="397" y="203" text-anchor="middle" fill="#7d93ad" font-size="10">CC</text>
+          <rect x="440" y="175" width="65" height="60" fill="#121820" stroke="#243044" />
+          <text x="472" y="203" text-anchor="middle" fill="#7d93ad" font-size="10">HC</text>
+          <g class="hotspot" data-id="FAN">
+            <circle cx="560" cy="205" r="40" fill="#0f1520" stroke="#38bdf8" stroke-width="2" />
+            <text x="560" y="200" text-anchor="middle" fill="#dbe7f3" font-size="10">VFD FAN</text>
+            <text id="pid-FAN" x="560" y="218" text-anchor="middle" fill="#fbbf24" font-size="11">—</text>
+          </g>
+          <path class="duct-flow" d="M600 205 H700" stroke="#38bdf8" stroke-width="7" fill="none" />
+          <text id="pid-DAT" x="650" y="190" text-anchor="middle" fill="#2dd4bf" font-size="12">DAT —</text>
+          <text id="pid-SAP" x="650" y="230" text-anchor="middle" fill="#2dd4bf" font-size="12">SAP —</text>
+          <rect x="720" y="180" width="35" height="50" fill="#121820" stroke="#243044" />
+          <text x="737" y="210" text-anchor="middle" fill="#7d93ad" font-size="9">RAD</text>
+          <path class="duct-flow" d="M755 205 H790 205 790 120 845 120" stroke="#38bdf8" stroke-width="5" fill="none" />
+          <text x="820" y="110" fill="#7d93ad" font-size="10">EA</text>
+        </svg>
+        <div class="vav-grid" id="vav-grid"></div>
+        <div class="chart-grid" style="margin-top:8px">
+          <div><h3 style="font-size:12px;color:#7d93ad">Fan curve + live OP</h3><canvas id="chart-fan" class="trend" width="420" height="120"></canvas></div>
+          <div><h3 style="font-size:12px;color:#7d93ad">4-lane trends</h3><canvas id="chart-trends" class="trend" width="420" height="120"></canvas></div>
         </div>
       </div>
-      <h2>Operating point (replay)</h2>
-      <canvas id="chart-op" class="chart" width="800" height="160"></canvas>
-    </main>
-    <aside class="panel" id="panel-fdd">
-      <h2>FDD / functional test</h2>
-      <button type="button" id="btn-fdd">Run rules</button>
-      <div id="fdd-list"></div>
-    </aside>
-  </div>
+      <div class="card">
+        <h3>Component details</h3>
+        <div id="detail-panel" class="mono" style="font-size:12px">Select a P&amp;ID hotspot</div>
+        <h3>Sequence timeline</h3>
+        <div class="mono" id="timeline-bar" style="font-size:11px">Startup gated by permissives</div>
+        <h3>Alarm console</h3>
+        <table class="alarm-table" id="alarm-console"><thead><tr><th>ID</th><th>Text</th><th>St</th><th></th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <section class="tab-pane" id="pane-hmi">
+    <div class="grid-2">
+      <div class="card"><h3>HMI — Home / Control</h3><p class="sim-tag">Mirror schematic</p><div id="hmi-readouts"></div></div>
+      <div class="card"><h3>Alarm / Settings</h3><table class="alarm-table" id="hmi-alarms"><thead><tr><th>ID</th><th>Text</th><th>Ack</th><th>Rst</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+  <section class="tab-pane" id="pane-faults"><div class="card"><h3>Fault Lab</h3><div id="fault-grid" class="fault-grid"></div></div></section>
+  <section class="tab-pane" id="pane-commissioning"><div class="card"><h3>14-check commissioning</h3><div id="commissioning-list"></div></div></section>
+  <section class="tab-pane" id="pane-missions"><div class="card"><h3>Missions</h3><button type="button" id="btn-run-missions">Score missions</button><div id="mission-list"></div></div></section>
+  <section class="tab-pane" id="pane-hooks"><div class="card"><h3>Hook validation</h3><button type="button" id="btn-run-hooks">Run hook harness</button><pre class="console" id="hook-console">Ready.</pre></div></section>
+  <section class="tab-pane" id="pane-principles"><div class="card"><h3>Principles</h3><ul style="font-size:13px;line-height:1.6"><li>Economizer + permissives</li><li>Static pressure reset</li><li>VAV tracking</li><li>Reheat last resort</li></ul></div></section>
+  <section class="tab-pane" id="pane-performance"><div class="card"><h3>Performance</h3><pre id="perf-json" class="console"></pre></div></section>
+
+  <script src="/static/hooks/hooks_catalog.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>
