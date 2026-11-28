@@ -155,6 +155,57 @@
     }
   }
 
+  function trendHistory() {
+    const buckets = {};
+    return {
+      push(key, idx, v, maxPts) {
+        if (v == null || idx == null) return;
+        if (!buckets[key]) buckets[key] = [];
+        const arr = buckets[key];
+        const tail = arr[arr.length - 1];
+        if (tail && tail.idx === idx) tail.v = v;
+        else arr.push({ idx, v });
+        while (arr.length > maxPts) arr.shift();
+      },
+      get(key) {
+        return buckets[key] || [];
+      },
+    };
+  }
+
+  function renderTbSteps(el, seq, suite, runUi) {
+    if (!el) return;
+    el.innerHTML = "";
+    const ui = runUi || {};
+    seq.forEach(([key, title], i) => {
+      const b = suite?.[key];
+      const li = document.createElement("li");
+      let cls = "idle";
+      if (ui.phase === "running") {
+        if (i === ui.current) cls = "running active";
+        else cls = "pending";
+      } else if (ui.phase === "done" && ui.result?.[key]) {
+        cls = ui.result[key].passed ? "ok" : "bad";
+      } else if (b) cls = b.passed ? "ok" : "bad";
+      else cls = "pending";
+      li.className = cls;
+      li.dataset.step = key;
+      const suffix = cls === "ok" ? "" : cls === "bad" ? "" : cls === "running" ? " — running…" : "";
+      li.textContent = title + suffix;
+      el.appendChild(li);
+    });
+  }
+
+  async function runTbSuiteAnimated(apiPrefix, seq, onProgress) {
+    for (let i = 0; i < seq.length; i++) {
+      onProgress({ phase: "running", current: i });
+      await new Promise((r) => setTimeout(r, 320));
+    }
+    const ev = await api(apiPrefix + "/tests/run", { method: "POST" });
+    onProgress({ phase: "done", result: ev });
+    return ev;
+  }
+
   window.VibeSimCommon = {
     $,
     api,
@@ -169,5 +220,8 @@
     pointValue,
     formatRole,
     LIMITS,
+    trendHistory,
+    renderTbSteps,
+    runTbSuiteAnimated,
   };
 })();

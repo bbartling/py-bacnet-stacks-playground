@@ -124,15 +124,20 @@ class DomainSimRuntime:
         raw = self._core.state()
         pts = dict(raw["points"])
         bundle = self._core._bundle
+        fan = (bundle.get("curves", {}).get("fans") or [{}])[0]
+        pump = (bundle.get("curves", {}).get("pumps") or [{}])[0]
         if self.domain == "waterside":
             pts = _enrich_hw_points(pts, bundle, self._core)
+            live_pump = self._core._live_pump_operating_point(pts, pump)
+            if live_pump and live_pump.get("flow_m3s") is not None:
+                pts["hw_loop_flow_m3s"] = float(live_pump["flow_m3s"])
+            if live_pump and live_pump.get("head_pa") is not None:
+                pts["hw_differential_pressure_pa"] = float(live_pump["head_pa"])
         elif self.domain == "airside":
             pts.setdefault("exhaust_air_damper_position", pts.get("outdoor_air_intake_damper_position", 0.0) * 0.85)
             pts.setdefault("return_air_damper_position", max(0.0, 100.0 - float(pts.get("outdoor_air_intake_damper_position") or 0.0)))
 
         topo = build_airside_topology(bundle) if self.domain == "airside" else build_waterside_topology(bundle)
-        fan = (bundle.get("curves", {}).get("fans") or [{}])[0]
-        pump = (bundle.get("curves", {}).get("pumps") or [{}])[0]
 
         out = {
             "domain": self.domain,
@@ -156,11 +161,29 @@ class DomainSimRuntime:
         }
         if self.domain == "airside":
             out["fan_curve"] = fan
-            out["fan_operating_point"] = self._fan_op(pts, fan, raw)
+            raw_fan = dict(raw)
+            live_fan = self._core._live_fan_operating_point(pts, fan)
+            if live_fan:
+                raw_fan["fan_operating_point"] = live_fan
+            fop = self._fan_op(pts, fan, raw_fan)
+            if fop and fop.get("flow_m3s") is not None:
+                pts["discharge_air_volume_flow_rate"] = float(fop["flow_m3s"])
+            out["points"] = pts
+            out["fan_operating_point"] = fop
             out["permissives"] = raw.get("permissives") or {}
         else:
             out["pump_curve"] = pump
-            out["pump_operating_point"] = self._pump_op(pts, pump, raw)
+            raw_pump = dict(raw)
+            live_op = self._core._live_pump_operating_point(pts, pump)
+            if live_op:
+                raw_pump["pump_operating_point"] = live_op
+            pop = self._pump_op(pts, pump, raw_pump)
+            if pop and pop.get("flow_m3s") is not None:
+                pts["hw_loop_flow_m3s"] = float(pop["flow_m3s"])
+            if pop and pop.get("head_pa") is not None:
+                pts["hw_differential_pressure_pa"] = float(pop["head_pa"])
+            out["points"] = pts
+            out["pump_operating_point"] = pop
         return out
 
     def _alarm_for_domain(self, aid: str) -> bool:

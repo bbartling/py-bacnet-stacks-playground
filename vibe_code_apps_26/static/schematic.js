@@ -43,37 +43,54 @@
     }
   }
 
-  function badgeGroup(n, idx, pts, design, yBase) {
-    const items = [];
-    (n.readouts || []).forEach((spec, bi) => {
-      const f = C.formatRole(pts, spec, design);
-      if (!f) return;
-      const by = yBase + bi * 18;
-      items.push(
-        `<g class="value-badge" transform="translate(0, ${by})"><rect x="-52" y="-10" width="104" height="16" rx="4" class="badge-bg"/><text class="badge-lbl" x="-48" y="0">${f.label}</text><text class="badge-val" x="48" y="0" text-anchor="end">${f.text}</text></g>`
-      );
-    });
-    return items.join("");
+  function badgeAnchor(kind) {
+    if (kind === "vav" || kind === "reheat" || kind === "valve") return "east";
+    if (kind === "damper" || kind === "header") return "west";
+    return "south";
   }
 
-  function drawDuct(ctx, pathEl) {
-    const len = pathEl.getTotalLength();
-    const step = 8;
-    for (let d = 0; d < len; d += step) {
-      const p = pathEl.getPointAtLength(d);
-      const p2 = pathEl.getPointAtLength(Math.min(len, d + 1));
-      const ang = Math.atan2(p2.y - p.y, p2.x - p.x);
-      const nx = Math.sin(ang) * 4;
-      const ny = -Math.cos(ang) * 4;
-      const wall = pathEl.dataset.medium || "supply";
-      ctx.strokeStyle = wall.includes("hw") ? "#f472b6" : wall === "return" ? "#94a3b8" : "#38bdf8";
-      ctx.lineWidth = 5;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(p.x + nx, p.y + ny);
-      ctx.lineTo(p.x - nx, p.y - ny);
-      ctx.stroke();
-    }
+  function badgeGroup(n, pts, design) {
+    const specs = (n.readouts || [])
+      .map((spec) => ({ spec, f: C.formatRole(pts, spec, design) }))
+      .filter((row) => row.f);
+    if (!specs.length) return "";
+    const anchor = badgeAnchor(n.kind);
+    const bw = 112;
+    const bh = 20;
+    const gap = 22;
+    const parts = [];
+    specs.forEach((row, bi) => {
+      const { f } = row;
+      let ox = 0;
+      let oy = 44 + bi * gap;
+      let lx = 0;
+      let ly = 32;
+      if (anchor === "east") {
+        ox = 58;
+        oy = -28 + bi * gap;
+        lx = 28;
+        ly = 0;
+      } else if (anchor === "west") {
+        ox = -58 - bw;
+        oy = -12 + bi * gap;
+        lx = -26;
+        ly = 0;
+      } else if (anchor === "south" && specs.length > 2) {
+        ox = bi % 2 === 0 ? -bw - 8 : 8;
+        oy = 44 + Math.floor(bi / 2) * gap;
+        lx = bi % 2 === 0 ? -24 : 24;
+        ly = 28;
+      }
+      parts.push(
+        `<line class="badge-leader" x1="${lx}" y1="${ly}" x2="${ox + bw / 2}" y2="${oy + bh / 2}" />`,
+        `<g class="value-badge" transform="translate(${ox}, ${oy})">` +
+          `<rect x="0" y="0" width="${bw}" height="${bh}" rx="5" class="badge-bg"/>` +
+          `<text class="badge-lbl" x="6" y="13">${f.label}</text>` +
+          `<text class="badge-val" x="${bw - 6}" y="13" text-anchor="end">${f.text}</text>` +
+          `</g>`
+      );
+    });
+    return parts.join("");
   }
 
   function renderTopology(svg, topo, pts) {
@@ -118,11 +135,26 @@
       g.setAttribute("transform", `translate(${n.x}, ${n.y})`);
       g.dataset.nodeId = n.id;
       const graphic = equipmentGraphic(n.kind, n, pts);
-      const badges = badgeGroup(n, 0, pts, design, 44);
-      g.innerHTML = `${graphic}<text class="lbl" y="-38" text-anchor="middle">${n.label}</text>${badges}`;
+      const badges = badgeGroup(n, pts, design);
+      const lblY = n.kind === "vav" || n.kind === "reheat" ? -48 : -42;
+      g.innerHTML = `${graphic}<text class="lbl" y="${lblY}" text-anchor="middle">${n.label}</text>${badges}`;
       nodeG.appendChild(g);
     });
     svg.appendChild(nodeG);
+  }
+
+  function pathNormFlow(path, pts, st, designFan, designPump) {
+    const fr = path.dataset.flowRole;
+    if (!fr) return 0.4;
+    let flow = C.pointValue(pts, { role: fr });
+    if (flow == null && fr.includes(":")) flow = C.pointValue(pts, { role: fr });
+    const cap = st.domain === "waterside" ? designPump * 1.15 : designFan * 1.15;
+    if (flow == null) flow = cap * 0.45;
+    if (fr.includes("damper") || fr.includes("position")) {
+      const pct = Number(flow) <= 1.05 ? Number(flow) : Number(flow) / 100;
+      return Math.min(1, Math.max(0.08, pct));
+    }
+    return Math.min(1.2, Math.max(0.06, Number(flow) / cap));
   }
 
   function startParticles(canvas, svg, stateProvider) {
@@ -130,6 +162,7 @@
     const particles = [];
     let raf = 0;
     let last = performance.now();
+    let clipPaths = [];
 
     function fitCanvas() {
       const rect = svg.getBoundingClientRect();
@@ -139,15 +172,39 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    function spawnAlongPath(path, color, speed) {
-      const n = 14;
-      for (let i = 0; i < n; i++) {
+    function mapPt(pt, vb, sx, sy) {
+      return { x: (pt.x - vb.x) * sx, y: (pt.y - vb.y) * sy };
+    }
+
+    function buildClip(vb, sx, sy) {
+      clipPaths = [];
+      svg.querySelectorAll(".pipe-hit").forEach((path) => {
+        const len = path.getTotalLength();
+        const corridor = [];
+        for (let d = 0; d <= len; d += 3) {
+          corridor.push(mapPt(path.getPointAtLength(d), vb, sx, sy));
+        }
+        if (corridor.length > 1) clipPaths.push(corridor);
+      });
+    }
+
+    function insideCorridor(x, y) {
+      for (const corridor of clipPaths) {
+        for (const p of corridor) {
+          if ((p.x - x) ** 2 + (p.y - y) ** 2 < 100) return true;
+        }
+      }
+      return clipPaths.length === 0;
+    }
+
+    function spawnAlongPath(path, color, speed, count) {
+      for (let i = 0; i < count; i++) {
         particles.push({
           path,
-          t: Math.random(),
+          t: i / count,
           color,
-          speed: speed * (0.6 + Math.random() * 0.8),
-          r: 2.5 + Math.random() * 2.5,
+          speed: speed * (0.85 + (i % 5) * 0.04),
+          r: 1.6 + (i % 3) * 0.6,
         });
       }
     }
@@ -157,20 +214,43 @@
       const st = stateProvider() || {};
       const pts = st.points || {};
       const reduced = C.prefersReducedMotion();
+      if (reduced) return;
       const designFan = st.topology?.design?.fan_m3s || 7.2;
       const designPump = st.topology?.design?.pump_m3s || 0.012;
+      const rect = svg.getBoundingClientRect();
+      const vb = svg.viewBox.baseVal;
+      const sx = rect.width / vb.width;
+      const sy = rect.height / vb.height;
+      buildClip(vb, sx, sy);
       svg.querySelectorAll(".pipe-hit").forEach((path) => {
-        const fr = path.dataset.flowRole;
-        let flow = fr ? C.pointValue(pts, { role: fr }) : null;
-        if (flow == null && fr === "discharge_air_volume_flow_rate") flow = C.pointValue(pts, { role: fr });
-        if (flow == null) flow = st.domain === "waterside" ? designPump * 0.5 : designFan * 0.45;
-        const cap = st.domain === "waterside" ? designPump * 1.2 : designFan * 1.2;
-        const norm = Math.min(1.4, Math.max(0.05, Number(flow) / cap));
+        const norm = pathNormFlow(path, pts, st, designFan, designPump);
         const tempRole = path.dataset.tempRole;
         const temp = tempRole ? C.pointValue(pts, { role: tempRole }) : 20;
         const color = C.tempColorC(temp || 20);
-        if (!reduced) spawnAlongPath(path, color, 0.0012 + norm * 0.004);
+        const n = Math.floor(6 + norm * 16);
+        spawnAlongPath(path, color, 0.00035 + norm * 0.0016, n);
       });
+    }
+
+    function drawParticle(pt, p, vb, sx, sy) {
+      const x = (pt.x - vb.x) * sx;
+      const y = (pt.y - vb.y) * sy;
+      if (!insideCorridor(x, y)) return;
+      ctx.save();
+      ctx.shadowBlur = 4;
+      ctx.shadowColor = p.color;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(x, y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#f8fafc";
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(0.8, p.r * 0.45), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.restore();
     }
 
     function frame(now) {
@@ -191,6 +271,7 @@
       const vb = svg.viewBox.baseVal;
       const sx = rect.width / vb.width;
       const sy = rect.height / vb.height;
+      if (!clipPaths.length) buildClip(vb, sx, sy);
       ctx.clearRect(0, 0, rect.width, rect.height);
       const reduced = C.prefersReducedMotion();
       svg.querySelectorAll(".rotor").forEach((rot) => {
@@ -201,20 +282,17 @@
           p.t += p.speed * dt;
           if (p.t > 1) p.t -= 1;
           const pt = p.path.getPointAtLength(p.t * p.path.getTotalLength());
-          ctx.shadowBlur = 8;
-          ctx.shadowColor = p.color;
-          ctx.beginPath();
-          ctx.fillStyle = p.color;
-          ctx.arc(pt.x * sx, pt.y * sy, p.r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.shadowBlur = 0;
+          drawParticle(pt, p, vb, sx, sy);
         });
       }
       raf = requestAnimationFrame(frame);
     }
 
     resync();
-    window.addEventListener("resize", fitCanvas);
+    window.addEventListener("resize", () => {
+      clipPaths = [];
+      resync();
+    });
     raf = requestAnimationFrame(frame);
     return {
       refresh() {
@@ -222,7 +300,6 @@
       },
       stop() {
         cancelAnimationFrame(raf);
-        window.removeEventListener("resize", fitCanvas);
       },
     };
   }

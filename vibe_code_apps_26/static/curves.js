@@ -96,6 +96,7 @@
       ctx.fillText(flowAxis.formatTick(v), x, y0 + 16);
     });
     const fmtY = (y) => {
+      if (yKey === "head_pa") return (y / 1000).toFixed(y >= 50_000 ? 0 : 1) + " kPa";
       if (y >= 1000) return (y / 1000).toFixed(1) + " kPa";
       return y.toFixed(0) + " Pa";
     };
@@ -156,7 +157,8 @@
     const scale = curveScale(w, h, allX, allY, pad);
     ctx.fillStyle = "#0a0f16";
     ctx.fillRect(0, 0, w, h);
-    drawAxes(ctx, w, h, pad, scale, yKey, kind === "fan" ? "ΔP (Pa)" : "Head (Pa)", kind === "fan" ? fanFlowAxis() : pumpFlowAxis());
+    const yTitle = kind === "fan" ? "ΔP (Pa)" : "Head (kPa)";
+    drawAxes(ctx, w, h, pad, scale, yKey, yTitle, kind === "fan" ? fanFlowAxis() : pumpFlowAxis());
     families.forEach((fam) => {
       const sr = fam.speed_ratio || 1;
       if (Math.abs(sr - speed) < 0.04) return;
