@@ -83,7 +83,7 @@ class SimRuntime:
 
     def _series(self, role: str, energyplus_zone: str = "") -> list[float]:
         for s in self._bundle.get("timeseries", {}).get("series", []):
-            if s.get("role") != role:
+            if s.get("role") != role or s.get("terminal_id"):
                 continue
             zone = str(s.get("energyplus_zone") or "")
             if energyplus_zone and zone != energyplus_zone:
@@ -92,7 +92,7 @@ class SimRuntime:
                 continue
             return list(s.get("values") or [])
         for s in self._bundle.get("timeseries", {}).get("series", []):
-            if s.get("role") == role:
+            if s.get("role") == role and not s.get("terminal_id"):
                 return list(s.get("values") or [])
         return []
 
@@ -110,6 +110,9 @@ class SimRuntime:
             vals = s.get("values") or []
             if not vals:
                 continue
+            if s.get("terminal_id"):
+                out[f"{role}@{s['terminal_id']}"] = float(vals[self.idx % len(vals)])
+                continue
             key = point_key(role, zone or None)
             out[key] = float(vals[self.idx % len(vals)])
             if zone and role == "zone_air_temperature":
@@ -117,7 +120,8 @@ class SimRuntime:
             if zone and role == "discharge_air_volume_flow_rate":
                 out[f"vav_flow:{zone}"] = out[key]
 
-        self._apply_zone_modulators(out)
+        if self._bundle.get("timeseries", {}).get("source", {}).get("kind") != "energyplus_native_minute":
+            self._apply_zone_modulators(out)
         self._fill_missing_zone_points(out)
 
         oa = out.get("outdoor_air_intake_temperature", 10.0)
@@ -143,7 +147,9 @@ class SimRuntime:
 
     def _fill_missing_zone_points(self, out: dict[str, float]) -> None:
         trunk_flow = float(out.get("discharge_air_volume_flow_rate") or 0.35)
-        for zone, meta in DEFAULT_ZONE_MODULATORS.items():
+        zones = self._bundle.get("vav_zones", DEFAULT_ZONE_MODULATORS)
+        for zone in zones:
+            meta = DEFAULT_ZONE_MODULATORS.get(zone, {})
             flow_key = point_key("discharge_air_volume_flow_rate", zone)
             if flow_key not in out:
                 scale = float(meta.get("flow_scale", 1.0))

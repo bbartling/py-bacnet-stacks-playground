@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -12,8 +13,9 @@ import numpy as np
 import pandas as pd
 
 from .epw_validate import validate_epw_file
+from .idf_builder import RUN_PERIOD_BEGIN
 from .openfdd_roles import ROLE_UNITS_SI
-from .rdf_model import PACKAGE_ROOT, RdfModel, load_rdf
+from .rdf_model import PACKAGE_ROOT, RdfModel, load_rdf, terminal_inventory
 from .sizing import (
     affinity_fan_curves,
     affinity_pump_curves,
@@ -70,24 +72,35 @@ def _read_eplus_csv(run_dir: Path) -> pd.DataFrame | None:
         return None
 
 
-def _column_for_point(df: pd.DataFrame, pt) -> str | None:
-    zone = pt.energyplus_zone
-    key = pt.energyplus_key
-    var = pt.energyplus_variable
-    for col in df.columns:
-        cl = col.lower()
-        if var and var.lower().replace(" ", "") not in cl.replace(" ", ""):
-            continue
-        if key and key.lower() not in cl:
-            continue
-        if zone and zone.lower() not in cl:
-            continue
-        return col
-    if zone:
-        for col in df.columns:
-            if zone.lower() in col.lower() and "zone air temperature" in col.lower():
-                return col
-    return None
+# Pressure at a standard EnergyPlus system node is not an installed duct-static
+# or differential-pressure transducer. VFD/valve commands also need controls data.
+_NODE_VOLUME = "System Node Current Density Volume Flow Rate"
+_ACME_OUTPUTS = {
+    "discharge_air_temperature": ("VAV Sys 1 Outlet Node", "System Node Temperature"),
+    "discharge_air_temperature_setpoint": ("VAV Sys 1 Outlet Node", "System Node Setpoint Temperature"),
+    "discharge_air_volume_flow_rate": ("VAV Sys 1 Outlet Node", _NODE_VOLUME),
+    "mixed_air_temperature": ("Mixed Air Node 1", "System Node Temperature"),
+    "return_air_temperature": ("VAV Sys 1 Inlet Node", "System Node Temperature"),
+    "outdoor_air_intake_temperature": ("Environment", "Site Outdoor Air Drybulb Temperature"),
+    "supply_hot_water_temperature": ("HW Supply Outlet Node", "System Node Temperature"),
+    "return_hot_water_temperature": ("HW Supply Inlet Node", "System Node Temperature"),
+}
+
+
+def _column_for_point(columns: dict[tuple[str, str], str], pt) -> str | None:
+    zone, role = pt.energyplus_zone, pt.role
+    if pt.energyplus_key and pt.energyplus_variable:
+        key, variable = pt.energyplus_key, pt.energyplus_variable
+    elif zone and role == "zone_air_temperature":
+        key, variable = zone, "Zone Air Temperature"
+    elif zone and role in {"discharge_air_volume_flow_rate", "terminal_unit_discharge_air_temperature"}:
+        key = f"{zone} In Node"
+        variable = _NODE_VOLUME if role == "discharge_air_volume_flow_rate" else "System Node Temperature"
+    elif not zone and role in _ACME_OUTPUTS:
+        key, variable = _ACME_OUTPUTS[role]
+    else:
+        return None
+    return columns.get((key.upper(), variable.upper()))
 
 
 def _pid_bindings_from_model(model: RdfModel) -> list[dict[str, str]]:
@@ -113,6 +126,12 @@ def build_curves(inv: dict[str, Any], model: RdfModel) -> dict[str, Any]:
     pressure = design.get("design_pressure_pa") or 600.0
     power = design.get("design_power_w") or 4500.0
     curves = affinity_fan_curves(flow, pressure, power)
+    hw_sizing = {
+        str(row["description"]).split("[", 1)[0].strip().lower(): row["value"]
+        for row in inv.get("components", [])
+        if row.get("name", "").upper() == "HW CIRC PUMP"
+    }
+    pump_flow = hw_sizing.get("design flow rate")
     return {
         "fans": [
             {
@@ -121,11 +140,17 @@ def build_curves(inv: dict[str, Any], model: RdfModel) -> dict[str, Any]:
                     model.building_uri,
                 ),
                 "name": "SUPPLY FAN 1",
-                "design": design,
+                "design": {"design_flow_m3s": flow, "design_pressure_pa": pressure, "design_power_w": power},
                 **curves,
             }
         ],
-        "pumps": [_hw_pump_curve_placeholder(model, design_flow=0.0118, design_head_pa=128_000, design_power_w=850)],
+        "pumps": [_hw_pump_curve_placeholder(
+            model, design_flow=pump_flow or 0.0118,
+            design_head_pa=179_352 if pump_flow else 128_000,
+            design_power_w=hw_sizing.get("design power consumption") or 850,
+            provenance="Affinity estimate from ACME prototype pump inputs" if pump_flow
+            else "Synthetic pump design",
+        )],
     }
 
 
@@ -156,38 +181,86 @@ def _hw_pump_curve_placeholder(
 
 
 def extract_timeseries(run_dir: Path | None, model: RdfModel, *, hours: int = 168) -> dict[str, Any]:
-    interval_min = 60
-    if run_dir and (run_dir / "eplusout.csv").is_file():
-        df = _read_eplus_csv(run_dir)
-        series_list: list[dict[str, Any]] = []
-        if df is not None:
-            for uri, pt in model.points.items():
-                col = _column_for_point(df, pt)
-                if not col:
-                    continue
-                values: list[float] = []
-                for x in df[col].tolist()[:hours]:
-                    try:
-                        values.append(float(x))
-                    except (TypeError, ValueError):
-                        continue
-                if not values:
-                    continue
-                series_list.append(
-                    {
-                        "rdf_point_uri": uri,
-                        "role": pt.role,
-                        "label": pt.label,
-                        "unit_si": ROLE_UNITS_SI.get(pt.role, ""),
-                        "energyplus_column": col,
-                        "values": values,
-                    }
-                )
-        if series_list:
-            start = datetime(2026, 1, 14, 0, 0, 0)
-            stamps = [(start + timedelta(hours=i)).isoformat(timespec="minutes") for i in range(len(series_list[0]["values"]))]
-            return {"interval_minutes": interval_min, "timestamps": stamps, "series": series_list}
-    return synthetic_day_minute(model, minutes=hours * 60 if hours <= 24 else hours)
+    if not run_dir:
+        return synthetic_day_minute(model, minutes=hours * 60 if hours <= 24 else hours)
+
+    df = _read_eplus_csv(run_dir)
+    if df is None or df.empty:
+        raise ValueError("EnergyPlus run has no readable eplusout.csv")
+    columns = {}
+    for col in df.columns:
+        match = re.fullmatch(r"([^:]+):(.+?)\s*\[[^]]*\]\s*\(TimeStep\)", col.strip(), re.I)
+        if match:
+            columns[tuple(part.strip().upper() for part in match.groups())] = col
+
+    # ReadVars can include sizing or design-day rows. Our RunPeriod is the
+    # configured weather day, and its end-of-timestep labels run 00:01–24:00.
+    month, day, year = RUN_PERIOD_BEGIN
+    date_col = next((col for col in df.columns if col.strip() == "Date/Time"), None)
+    if date_col is None:
+        raise ValueError("EnergyPlus CSV is missing Date/Time")
+    frame = df.loc[df[date_col].str.match(rf"^\s*0?{month}/0?{day}\s", na=False)]
+    start = datetime(year, month, day)
+    offsets = []
+    for value in frame[date_col]:
+        hour, minute, second = map(int, value.split()[-1].split(":"))
+        if second:
+            raise ValueError("EnergyPlus timestep output contains sub-minute timestamps")
+        offsets.append(hour * 60 + minute)
+    if offsets != list(range(1, 1441)):
+        raise ValueError("Expected one EnergyPlus record per minute for the configured weather day")
+
+    frame = frame.iloc[:hours * 60]
+    series_list = []
+    for uri, pt in model.points.items():
+        col = _column_for_point(columns, pt)
+        if not col:
+            continue
+        values = pd.to_numeric(frame[col], errors="coerce").to_numpy(dtype=float)
+        if not np.isfinite(values).all():
+            raise ValueError(f"Missing numeric EnergyPlus samples for {col}")
+        series_list.append({
+            "rdf_point_uri": uri,
+            "role": pt.role,
+            "label": pt.label,
+            "unit_si": ROLE_UNITS_SI.get(pt.role, ""),
+            "energyplus_zone": pt.energyplus_zone,
+            "energyplus_column": col,
+            "values": values.tolist(),
+        })
+    if not series_list:
+        raise ValueError("No RDF point bindings matched EnergyPlus timestep outputs")
+    terminals = terminal_inventory(model)
+    for terminal in terminals:
+        outlet = terminal["outlet_node"]
+        prefix = outlet.removesuffix(" In Node")
+        for role, key, variable, unit in (
+            ("discharge_air_volume_flow_rate", outlet, _NODE_VOLUME, "m³/s"),
+            ("terminal_unit_discharge_air_temperature", outlet, "System Node Temperature", "°C"),
+            ("reheat_water_flow", f"{prefix} Zone Coil Water In Node", _NODE_VOLUME, "m³/s"),
+        ):
+            col = columns.get((key.upper(), variable.upper()))
+            if not col:
+                raise ValueError(f"EnergyPlus output missing for {terminal['id']}: {key}: {variable}")
+            values = pd.to_numeric(frame[col], errors="coerce").to_numpy(dtype=float)
+            if not np.isfinite(values).all():
+                raise ValueError(f"Missing numeric EnergyPlus samples for {col}")
+            series_list.append({"terminal_id": terminal["id"], "role": role, "unit_si": unit,
+                                "energyplus_column": col, "values": values.tolist()})
+
+    for series in series_list:
+        if series["role"] != "discharge_air_volume_flow_rate" or not series.get("energyplus_zone"):
+            continue
+        terminal_ids = {row["id"] for row in terminals if row["zone"] == series["energyplus_zone"]}
+        flows = [s["values"] for s in series_list if s.get("terminal_id") in terminal_ids
+                 and s["role"] == series["role"]]
+        series["values"] = np.sum(flows, axis=0).tolist()
+        series["label"] = f"{series['energyplus_zone']} total terminal airflow"
+        del series["energyplus_column"]
+
+    stamps = minute_timestamps(start + timedelta(minutes=1), count=len(frame))
+    return {"interval_minutes": 1, "resolution": "minute", "timestamps": stamps, "series": series_list,
+            "source": {"kind": "energyplus_native_minute"}}
 
 
 def synthetic_day_minute(model: RdfModel, *, minutes: int = 1440) -> dict[str, Any]:
@@ -272,7 +345,13 @@ def build_lab_bundle(
         }
     return {
         "version": "1",
-        "claim": "CONCEPTUAL_VAV_PROTOTYPE_V1",
+        "claim": "ACME_TOPOLOGY_SURROGATE",
+        "vav_zones": sorted({
+            model.equipment[zone].energyplus_zone
+            for terminal, zone in model.feeds
+            if terminal in model.equipment and model.equipment[terminal].brick_type == "VAV_Box"
+            and zone in model.equipment and model.equipment[zone].energyplus_zone
+        }),
         "openfdd": {"release": "5.0.22", "roles_ref": "open-fdd@5.0.22"},
         "building": {
             "label": model.building_label,
@@ -280,6 +359,7 @@ def build_lab_bundle(
             "rdf_path": package_relpath(rdf_path or ACME_BUILDING_TTL),
         },
         "site_meta": model.site_metadata(),
+        "terminal_inventory": terminal_inventory(model) if run_dir else [],
         "equipment_tree": model.equipment_tree(),
         "pid_bindings": _pid_bindings_from_model(model),
         "sizing_inventory": inv,

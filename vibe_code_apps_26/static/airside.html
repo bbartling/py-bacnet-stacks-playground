@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light" data-reduced-motion="false">
+<html lang="en" data-theme="dark" data-reduced-motion="false">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,12 +9,11 @@
 </head>
 <body class="domain-lab" data-domain="airside">
   <header class="hdr-compact">
-    <a class="back-hub" href="/">← Hub</a>
-    <div class="hdr-brand">
-      <span class="sim-tag">AIRSIDE T&amp;B</span>
-      <h1>RTU / duct / VAV</h1>
-      <span id="prov-label" class="hdr-meta mono"></span>
-    </div>
+    <a class="back-hub" href="/">ACME / HVAC LAB</a>
+    <nav class="lab-nav" aria-label="Simulator">
+      <a href="/airside" aria-current="page">Airside</a>
+      <a href="/waterside">Waterside</a>
+    </nav>
     <div class="ctrl-bar">
       <label>Speed <input id="ctl-speed" type="range" min="0.25" max="10" step="0.25" value="2" /> <span id="speed-label" class="mono">2×</span></label>
       <button type="button" id="btn-pause">Pause</button>
@@ -25,34 +24,57 @@
       <label><input type="checkbox" id="ctl-theme" /> Dark theme</label>
     </div>
   </header>
-  <section class="lab-schematic-row card schem-card">
-    <div class="schem-toolbar">
-      <h3>Airside schematic <span id="claim-tag" class="mono curve-src"></span></h3>
-      <label class="drag-label schem-ctl">Supply fan VFD <input id="ctl-fan" type="range" min="15" max="100" value="72" /></label>
+  <main class="control-room">
+    <div class="room-heading">
+      <div>
+        <span id="prov-label" class="room-source">Loading simulation</span>
+        <h1>Airside simulator</h1>
+      </div>
+      <time id="room-clock" class="room-clock">—</time>
     </div>
-    <div class="schem-wrap schem-hero">
-      <svg id="schem-svg" class="pid schem" aria-label="Airside schematic"></svg>
+    <dl class="room-metrics" aria-label="Airside readings">
+      <div><dt>Supply airflow</dt><dd data-metric>—</dd></div>
+      <div><dt>Duct static</dt><dd data-metric>—</dd></div>
+      <div><dt>Supply temperature</dt><dd data-metric>—</dd></div>
+      <div><dt>Outside-air damper</dt><dd data-metric>—</dd></div>
+    </dl>
+    <div class="room-grid">
+      <section class="card room-process">
+        <div class="room-card-head">
+          <h2>Air distribution</h2>
+          <span id="claim-tag" class="room-claim"></span>
+        </div>
+        <div class="schem-wrap schem-hero">
+          <svg id="schem-svg" class="pid schem" aria-label="Airside equipment schematic"></svg>
+        </div>
+        <div class="room-legend process-legend"><span>Supply air</span><span>Return air</span></div>
+      </section>
+      <section class="card curve-panel">
+        <div class="room-card-head"><h2>Supply fan</h2><span id="curve-src">Calculated curve</span></div>
+        <p id="room-duty" class="room-duty">—</p>
+        <canvas id="chart-curve" class="curve-lg" role="img" aria-label="Airside pressure versus flow curve"></canvas>
+        <div class="room-legend curve-legend"><span>Speed curve</span><span>System curve</span><span>Operating point</span></div>
+        <label class="room-drive">VFD override <output id="room-drive-value" for="ctl-fan">—</output>
+          <input id="ctl-fan" type="range" min="15" max="100" value="72" />
+        </label>
+      </section>
     </div>
-  </section>
-  <div class="lab-dashboard-row">
-    <section class="card curve-panel">
-      <h3>Fan curve + system <span id="curve-src" class="mono curve-src"></span></h3>
-      <canvas id="chart-curve" class="curve-lg"></canvas>
+    <section class="card terminal-bank" id="terminal-bank" hidden>
+      <div class="room-card-head"><h2>Terminal network</h2><span id="terminal-coverage"></span></div>
+      <div class="terminal-groups" id="terminal-groups"></div>
     </section>
-    <section class="card trend-panel">
-      <h3>Live trend strip</h3>
-      <canvas id="chart-trends" class="trend wide"></canvas>
-    </section>
-    <section class="card">
-      <h3>T&amp;B state machine</h3>
-      <ol id="test-steps" class="tb-steps mono"></ol>
-    </section>
-    <section class="card test-card">
-      <h3>Airside test report</h3>
-      <button type="button" id="btn-run-tests">Run airside suite</button>
-      <pre id="test-console" class="console">Ready.</pre>
-    </section>
-  </div>
+    <div class="room-grid room-secondary">
+      <section class="card trend-panel">
+        <div class="room-card-head"><h2>Recent trends</h2><span>10 simulated minutes · SI</span></div>
+        <canvas id="chart-trends" class="trend wide"></canvas>
+      </section>
+      <section class="card test-card">
+        <div class="room-card-head"><h2>Functional tests</h2><button type="button" id="btn-run-tests">Run suite</button></div>
+        <ol id="test-steps" class="tb-steps mono"></ol>
+        <pre id="test-console" class="console" aria-live="polite">Ready.</pre>
+      </section>
+    </div>
+  </main>
   <script>window.VIBE_API_PREFIX = "/api/airside"; window.VIBE_CURVE = "fan";</script>
   <script src="/static/sim_common.js"></script>
   <script src="/static/schematic.js"></script>

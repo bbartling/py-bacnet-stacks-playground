@@ -3,11 +3,11 @@
   "use strict";
 
   const C = window.VibeSimCommon;
-  const opTrail = [];
+  const opTrails = new WeakMap();
 
   function setupCanvas(canvas, cssH) {
     const wrap = canvas.parentElement;
-    const w = wrap ? wrap.clientWidth - 8 : 520;
+    const w = wrap ? Math.max(1, canvas.closest(".control-room") ? wrap.clientWidth - 28 : wrap.clientWidth - 8) : 520;
     const h = cssH || 420;
     const dpr = window.devicePixelRatio || 1;
     canvas.style.width = w + "px";
@@ -96,6 +96,10 @@
       ctx.fillText(flowAxis.formatTick(v), x, y0 + 16);
     });
     const fmtY = (y) => {
+      if (C.unitMode() === "imperial") {
+        return yKey === "head_pa" ? (y / 6894.757).toFixed(1) + " psi"
+          : (y * 0.00401463).toFixed(1) + " in";
+      }
       if (yKey === "head_pa") return (y / 1000).toFixed(y >= 50_000 ? 0 : 1) + " kPa";
       if (y >= 1000) return (y / 1000).toFixed(1) + " kPa";
       return y.toFixed(0) + " Pa";
@@ -137,7 +141,7 @@
 
   function drawCurve(canvas, state, kind) {
     if (!canvas || !state) return;
-    const { ctx, w, h } = setupCanvas(canvas, 420);
+    const { ctx, w, h } = setupCanvas(canvas, canvas.closest(".control-room") ? 240 : 420);
     const pad = { left: kind === "fan" ? 68 : 72, right: 22, top: 16, bottom: 52 };
     ctx.clearRect(0, 0, w, h);
     const curve = kind === "fan" ? state.fan_curve : state.pump_curve;
@@ -152,12 +156,14 @@
     const families = curve.vfd_speed_curves || [];
     const familyPts = families.flatMap((f) => f.flow_vs_pressure || f.flow_vs_head || []);
     const allPts = pts.concat(sys, atSpeed, familyPts);
+    if (!allPts.length) return;
+    if (Number.isFinite(op?.flow_m3s) && Number.isFinite(op?.[yKey])) allPts.push(op);
     const allX = allPts.map((p) => p.flow_m3s);
     const allY = allPts.map((p) => p[yKey]);
     const scale = curveScale(w, h, allX, allY, pad);
     ctx.fillStyle = "#0a0f16";
     ctx.fillRect(0, 0, w, h);
-    const yTitle = kind === "fan" ? "ΔP (Pa)" : "Head (kPa)";
+    const yTitle = kind === "fan" ? "Pressure rise" : "Pump head";
     drawAxes(ctx, w, h, pad, scale, yKey, yTitle, kind === "fan" ? fanFlowAxis() : pumpFlowAxis());
     families.forEach((fam) => {
       const sr = fam.speed_ratio || 1;
@@ -170,12 +176,17 @@
     if (op?.flow_m3s != null && op[yKey] != null) {
       const ox = scale.sx(op.flow_m3s);
       const oy = scale.sy(op[yKey]);
-      opTrail.push({ x: ox, y: oy, t: Date.now() });
+      const opTrail = opTrails.get(canvas) || [];
+      opTrails.set(canvas, opTrail);
+      const last = opTrail.at(-1);
+      if (last?.flow !== op.flow_m3s || last?.pressure !== op[yKey]) {
+        opTrail.push({ flow: op.flow_m3s, pressure: op[yKey] });
+      }
       while (opTrail.length > 24) opTrail.shift();
       opTrail.forEach((p, i) => {
         ctx.fillStyle = `rgba(251, 191, 36, ${0.15 + (i / opTrail.length) * 0.5})`;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 3 + i * 0.15, 0, Math.PI * 2);
+        ctx.arc(scale.sx(p.flow), scale.sy(p.pressure), 3 + i * 0.15, 0, Math.PI * 2);
         ctx.fill();
       });
       ctx.shadowBlur = 16;

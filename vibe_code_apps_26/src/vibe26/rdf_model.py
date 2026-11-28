@@ -220,3 +220,39 @@ def load_rdf(path: Path | None = None) -> RdfModel:
 
 def write_equipment_tree_json(model: RdfModel, dest: Path) -> None:
     dest.write_text(json.dumps(model.equipment_tree(), indent=2), encoding="utf-8")
+
+def terminal_inventory(model: RdfModel) -> list[dict[str, str]]:
+    """Expand the declared count evenly across mapped zones when inventory is incomplete."""
+    groups: dict[str, list[tuple[RdfEquipment, RdfEquipment]]] = {}
+    assigned = set()
+    for source, target in sorted(model.feeds):
+        terminal = model.equipment.get(source)
+        zone = model.equipment.get(target)
+        if terminal and terminal.brick_type == "VAV_Box" and zone and zone.energyplus_zone:
+            if source in assigned:
+                raise ValueError(f"VAV has multiple zone assignments: {terminal.label}")
+            assigned.add(source)
+            groups.setdefault(zone.energyplus_zone, []).append((terminal, zone))
+    if not groups:
+        raise ValueError("No VAV assignments with EnergyPlus zone mappings")
+    declared = model.vav_terminal_count or len(assigned)
+    if declared < len(assigned):
+        raise ValueError("The declared VAV count is smaller than the mapped inventory")
+    base, remainder = divmod(declared - len(assigned), len(groups))
+    inventory = []
+    for index, (zone_key, mapped) in enumerate(sorted(groups.items())):
+        count = len(mapped) + base + (index < remainder)
+        for slot in range(count):
+            terminal, zone = mapped[min(slot, len(mapped) - 1)]
+            explicit = slot < len(mapped)
+            key = zone_key if slot == 0 else f"{zone_key} VAV {slot + 1:02d}"
+            inventory.append({
+                "id": f"VAV-{len(inventory) + 1:02d}",
+                "zone": zone_key,
+                "zone_label": zone.label,
+                "outlet_node": f"{key} In Node",
+                "source": "rdf_mapping" if explicit else "assumed_assignment",
+                "terminal_uri": terminal.uri if explicit else "",
+                "terminal_label": terminal.label if explicit else "",
+            })
+    return inventory

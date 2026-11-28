@@ -129,7 +129,8 @@ def fan_design_from_inventory(inv: Mapping[str, Any], fan_name: str) -> dict[str
         return None
 
     return {
-        "design_flow_m3s": find_component(("volume flow",)),
+        "design_flow_m3s": find_component(("user-specified", "maximum flow rate"))
+        or find_component(("volume flow",)) or find_component(("maximum flow rate",)),
         "design_pressure_pa": find_component(("pressure rise",)),
         "design_power_w": find_component(("power",)),
     }

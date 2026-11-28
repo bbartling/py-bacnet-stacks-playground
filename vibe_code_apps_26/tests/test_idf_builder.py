@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from vibe26.idf_builder import (
@@ -25,6 +27,12 @@ def test_generated_idf_run_period_idf26_valid(tmp_path):
     assert "VIBE26 WEATHER SLICE" in text
     assert RUN_PERIOD_START_WEEKDAY in text
     assert "UseWeatherFile" not in text
+    assert "Timestep,60;" in text
+    assert len(re.findall(r"^\s*AirLoopHVAC,", text, re.M)) == 1
+    assert len(re.findall(r"^\s*AirTerminal:SingleDuct:VAV:Reheat,\s*\n[ \t]+SPACE[^;\n]+,", text, re.M)) == 36
+    assert len(re.findall(r"^\s*Zone,\s*SPACE[1-6]-1,", text, re.M)) == 6
+    assert "SPACE5-1 ATU In Node" not in text
+    assert "SPACE5-1 Reheat Branch" not in text
 
 
 def test_invalid_run_period_raises():

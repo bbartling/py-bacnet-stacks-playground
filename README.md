@@ -40,6 +40,14 @@ The [networking course](lessons/INDEX.md) goes from Rust fundamentals through IP
 
 ---
 
+## Vibe 26 · ACME HVAC simulator
+
+One rooftop AHU and 36 VAV terminals in an EnergyPlus model with native one-minute replay. The airside and waterside dashboards show equipment schematics, terminal readings, and interactive fan and pump curves.
+
+[![Vibe 26 airside dashboard with 36 VAV terminals](vibe_code_apps_26/docs/screenshots/acme_36_vav_airside.png)](vibe_code_apps_26/README.md#dashboard-preview)
+
+[Watch the fan VFD sweep and see the waterside dashboard](vibe_code_apps_26/README.md#dashboard-preview)
+
 <details>
 <summary>Who this is for</summary>
 

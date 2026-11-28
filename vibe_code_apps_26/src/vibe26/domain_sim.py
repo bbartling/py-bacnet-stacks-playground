@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -118,7 +117,7 @@ class DomainSimRuntime:
         self._core.inject_fault(fault_id, active)
 
     def write_override(self, key: str, value: float) -> None:
-        self._core.write_override(key, value)
+        self._core.write_override("chilled_water_pump_command" if key == "pump_command" else key, value)
 
     def state(self) -> dict[str, Any]:
         raw = self._core.state()
@@ -126,14 +125,11 @@ class DomainSimRuntime:
         bundle = self._core._bundle
         fan = (bundle.get("curves", {}).get("fans") or [{}])[0]
         pump = (bundle.get("curves", {}).get("pumps") or [{}])[0]
+        source = bundle.get("timeseries", {}).get("source", {})
+        native = source.get("kind") == "energyplus_native_minute"
         if self.domain == "waterside":
             pts = _enrich_hw_points(pts, bundle, self._core)
-            live_pump = self._core._live_pump_operating_point(pts, pump)
-            if live_pump and live_pump.get("flow_m3s") is not None:
-                pts["hw_loop_flow_m3s"] = float(live_pump["flow_m3s"])
-            if live_pump and live_pump.get("head_pa") is not None:
-                pts["hw_differential_pressure_pa"] = float(live_pump["head_pa"])
-        elif self.domain == "airside":
+        elif not native or pts.get("outdoor_air_intake_damper_position") is not None:
             pts.setdefault("exhaust_air_damper_position", pts.get("outdoor_air_intake_damper_position", 0.0) * 0.85)
             pts.setdefault("return_air_damper_position", max(0.0, 100.0 - float(pts.get("outdoor_air_intake_damper_position") or 0.0)))
 
@@ -155,6 +151,8 @@ class DomainSimRuntime:
             "topology": topo,
             "claim": bundle.get("claim"),
             "provenance": topo.get("provenance"),
+            "timeseries_source": source,
+            "terminal_inventory": bundle.get("terminal_inventory", []),
             "equipment_tree": raw.get("equipment_tree"),
             "site_meta": raw.get("site_meta"),
             "functional_tests": self.functional_evidence,
@@ -165,8 +163,8 @@ class DomainSimRuntime:
             live_fan = self._core._live_fan_operating_point(pts, fan)
             if live_fan:
                 raw_fan["fan_operating_point"] = live_fan
-            fop = self._fan_op(pts, fan, raw_fan)
-            if fop and fop.get("flow_m3s") is not None:
+            fop = raw_fan.get("fan_operating_point")
+            if not native and fop and fop.get("flow_m3s") is not None:
                 pts["discharge_air_volume_flow_rate"] = float(fop["flow_m3s"])
             out["points"] = pts
             out["fan_operating_point"] = fop
@@ -177,11 +175,9 @@ class DomainSimRuntime:
             live_op = self._core._live_pump_operating_point(pts, pump)
             if live_op:
                 raw_pump["pump_operating_point"] = live_op
-            pop = self._pump_op(pts, pump, raw_pump)
+            pop = raw_pump.get("pump_operating_point")
             if pop and pop.get("flow_m3s") is not None:
                 pts["hw_loop_flow_m3s"] = float(pop["flow_m3s"])
-            if pop and pop.get("head_pa") is not None:
-                pts["hw_differential_pressure_pa"] = float(pop["head_pa"])
             out["points"] = pts
             out["pump_operating_point"] = pop
         return out
@@ -190,26 +186,6 @@ class DomainSimRuntime:
         if self.domain == "airside":
             return not aid.startswith("ALM-HW")
         return aid.startswith("ALM-HW") or "HW" in aid
-
-    def _fan_op(self, pts: dict[str, float], fan: dict[str, Any], raw: dict[str, Any]) -> dict[str, float] | None:
-        if self.functional_evidence:
-            for key in ("max_cool", "recirc", "static_pressure_reset", "damper_stroke"):
-                block = self.functional_evidence.get(key) or {}
-                if block.get("fan_operating_point"):
-                    return block["fan_operating_point"]
-        return raw.get("fan_operating_point")
-
-    def _pump_op(self, pts: dict[str, float], pump: dict[str, Any], raw: dict[str, Any]) -> dict[str, float] | None:
-        if self.functional_evidence:
-            for key in ("pump_curve_dp", "valve_stroke_max", "boiler_enable_reset", "min_flow_bypass"):
-                block = self.functional_evidence.get(key) or {}
-                if block.get("pump_operating_point"):
-                    return block["pump_operating_point"]
-        op = raw.get("pump_operating_point") or {}
-        if op and pts.get("hw_differential_pressure_pa"):
-            op = copy.deepcopy(op)
-            op["hw_differential_pressure_pa"] = pts["hw_differential_pressure_pa"]
-        return op
 
 
 class LabTwin:

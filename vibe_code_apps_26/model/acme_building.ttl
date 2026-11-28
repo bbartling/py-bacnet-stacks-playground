@@ -44,7 +44,7 @@ ex:Pump_HW a brick:Pump ;
 ex:AHU_Roof_1 a brick:RoofTop_AHU ;
     rdfs:label "RTU-VAV-01"@en ;
     phIoT:siteRef ex:ACME_Site ;
-    brick:feeds ex:Floor_1, ex:Floor_2 ;
+    brick:feeds ex:VAV_F1_Perim_N, ex:VAV_F1_Perim_E, ex:VAV_F1_Core, ex:VAV_F2_Perim_N ;
     brick:hasPoint ex:P_DischAirTemp, ex:P_DischAirTempSp, ex:P_SupplyFanCmd,
         ex:P_SupplyFanStat, ex:P_SupplyFlow, ex:P_DuctStatic, ex:P_OaDamper,
         ex:P_MixedAirTemp, ex:P_ReturnAirTemp, ex:P_Oat, ex:P_BoilerStat .
@@ -108,19 +108,17 @@ ex:VAV_F2_Perim_N a brick:VAV_Box ;
 
 ex:Zone_F2_Perim_E a brick:HVAC_Zone ;
     rdfs:label "L2 Perimeter East"@en ;
-    brick:isFedBy ex:AHU_Roof_1 ;
     ex:energyplusZone "SPACE5-1" .
 
 ex:Zone_F2_Core a brick:HVAC_Zone ;
-    rdfs:label "L2 Core (logical twin)"@en ;
-    brick:isFedBy ex:AHU_Roof_1 ;
-    ex:energyplusZone "SPACE5-1" .
+    rdfs:label "L2 Core"@en ;
+    ex:energyplusZone "SPACE6-1" .
 
 ex:P_DischAirTemp a brick:Supply_Air_Temperature_Sensor ;
     rdfs:label "Discharge air temperature"@en ;
     ref:hasUnit unit:DEG_C ;
     ex:ofddRole "discharge_air_temperature" ;
-    ex:energyplusKey "AHU-1 PACKAGEDVAV SUPPLY FAN OUTLET" ;
+    ex:energyplusKey "VAV Sys 1 Outlet Node" ;
     ex:energyplusVariable "System Node Temperature" .
 
 ex:P_DischAirTempSp a brick:Supply_Air_Temperature_Setpoint ;

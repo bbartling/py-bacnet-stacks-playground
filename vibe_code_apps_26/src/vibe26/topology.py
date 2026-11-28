@@ -9,6 +9,8 @@ from .pipe_paths import G, orth, snap
 
 
 def _vav_zones(bundle: dict[str, Any]) -> list[str]:
+    if "vav_zones" in bundle:
+        return list(bundle["vav_zones"])
     zones: list[str] = []
     seen: set[str] = set()
 
@@ -98,6 +100,7 @@ def _vav_positions(n: int, *, x0: float = 168, y1: float = 392, y2: float = 448,
 def build_airside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
     fan = (bundle.get("curves", {}).get("fans") or [{}])[0]
     zones = _vav_zones(bundle)
+    native = bundle.get("timeseries", {}).get("source", {}).get("kind") == "energyplus_native_minute"
     train_y = snap(152)
     trunk_y = snap(304)
     mix_x, mix_y = snap(256), snap(192)
@@ -109,8 +112,8 @@ def build_airside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
         _node("ra", "damper", damper_x, snap(264), label="RA", readouts=[_read("return_air_damper_position", "percent", "RAD")]),
         _node("mix", "mixing_box", mix_x, mix_y, label="Mixing", readouts=[_read("mixed_air_temperature", "temp_c", "MAT")]),
         _node("filt", "filter", snap(320), train_y, label="Filter", readouts=[]),
-        _node("dx", "coil_cool", snap(416), train_y, label="DX coil", readouts=[_read("cooling_coil_command", "percent", "CC")]),
-        _node("gas", "coil_heat", snap(520), train_y, label="Gas heat", readouts=[_read("heating_coil_command", "percent", "HC")]),
+        _node("dx", "coil_cool", snap(416), train_y, label="CHW coil" if native else "DX coil", readouts=[_read("cooling_coil_command", "percent", "CC")]),
+        _node("gas", "coil_heat", snap(520), train_y, label="HW coil" if native else "Gas heat", readouts=[_read("heating_coil_command", "percent", "HC")]),
         _node(
             "fan",
             "fan",
@@ -131,12 +134,14 @@ def build_airside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
     edges = [
         _edge("e-ea-mix", "ea", "mix", orth((port_e, 88), (duct_bus_x, 88), (duct_bus_x, mix_y), (port_mix_w, mix_y)), medium="oa", flow_role="outdoor_air_intake_damper_position", conveyance="duct"),
         _edge("e-oa-mix", "oa", "mix", orth((port_e, 176), (duct_bus_x, 176), (duct_bus_x, mix_y), (port_mix_w, mix_y)), medium="oa", flow_role="outdoor_air_intake_damper_position", conveyance="duct"),
-        _edge("e-ra-mix", "ra", "mix", orth((port_e, 264), (duct_bus_x, 264), (duct_bus_x, mix_y + 16), (port_mix_w, mix_y + 16), (port_mix_w, mix_y)), medium="supply", flow_role="return_air_damper_position", conveyance="duct"),
+        _edge("e-ra-mix", "ra", "mix", orth((port_e, 264), (duct_bus_x, 264), (duct_bus_x, mix_y + 16), (port_mix_w, mix_y + 16), (port_mix_w, mix_y)), medium="return", flow_role="return_air_damper_position", conveyance="duct"),
         _edge("e-mix-filt", "mix", "filt", orth((mix_x + 24, mix_y), (mix_x + 24, train_y), (snap(320) - 28, train_y)), medium="supply", temp_role="mixed_air_temperature", conveyance="duct"),
         _edge("e-filt-dx", "filt", "dx", orth((snap(320) + 28, train_y), (snap(416) - 28, train_y)), medium="supply", temp_role="mixed_air_temperature", conveyance="duct"),
         _edge("e-dx-gas", "dx", "gas", orth((snap(416) + 28, train_y), (snap(520) - 28, train_y)), medium="supply", temp_role="discharge_air_temperature", conveyance="duct"),
         _edge("e-gas-fan", "gas", "fan", orth((snap(520) + 28, train_y), (snap(640) - 36, train_y)), medium="supply", temp_role="discharge_air_temperature", conveyance="duct"),
         _edge("e-fan-tee", "fan", "tee", orth((snap(640) + 36, train_y), (snap(840) - 20, train_y)), medium="supply", flow_role="discharge_air_volume_flow_rate", temp_role="discharge_air_temperature", conveyance="duct"),
+        _edge("e-static-tap", "tee", "static", orth((736, train_y), (736, 104)), medium="supply", tap=True),
+        _edge("e-dat-tap", "tee", "dat", orth((736, train_y), (736, 216)), medium="supply", tap=True),
         _edge("e-tee-drop", "tee", "tee", orth((snap(840), train_y + 20), (snap(840), trunk_y)), medium="supply", flow_role="discharge_air_volume_flow_rate", temp_role="discharge_air_temperature", conveyance="duct"),
         _edge("e-trunk-main", "tee", "tee", orth((snap(152), trunk_y), (snap(976), trunk_y)), medium="supply", flow_role="discharge_air_volume_flow_rate", temp_role="discharge_air_temperature", conveyance="duct"),
     ]

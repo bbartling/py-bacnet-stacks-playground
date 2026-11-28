@@ -5,7 +5,7 @@
   const $ = C.$;
   let state = null;
   let particles = null;
-  let lastIdx = -1;
+  let suiteUi = null;
   const hist = C.trendHistory();
   const TB_SEQ = [
     ["recirc", "ahu.recirc — OA 0%, MAT≈RAT"],
@@ -22,11 +22,11 @@
   function recordTrend(st, p) {
     const idx = st.idx ?? 0;
     const cap = maxHistPts(st);
-    lastIdx = idx;
     hist.push("dat", idx, p.discharge_air_temperature, cap);
     hist.push("sap", idx, p.discharge_air_static_pressure, cap);
     hist.push("flow", idx, p.discharge_air_volume_flow_rate, cap);
-    const fan = (p.supply_fan_command || 0) <= 1 ? (p.supply_fan_command || 0) * 100 : p.supply_fan_command;
+    const command = p.supply_fan_command ?? st.fan_operating_point?.supply_fan_command;
+    const fan = command <= 1 ? command * 100 : command;
     hist.push("fan", idx, fan, cap);
   }
 
@@ -44,19 +44,16 @@
   }
 
   async function refresh() {
-    await C.api(P + "/tick?steps=1", { method: "POST" }).catch(() => {});
     state = await C.api(P + "/state");
-    $("prov-label").textContent = `Provenance: ${state.provenance || "EnergyPlus"} · ${state.claim || ""}`;
-    $("claim-tag").textContent = state.claim || "";
-    $("curve-src").textContent = state.provenance || "EnergyPlus";
     const p = state.points || {};
+    C.renderRoom(state, "fan");
     recordTrend(state, p);
     window.VibeSchematic.renderTopology($("schem-svg"), state.topology, p);
     if (particles) particles.refresh();
     else particles = window.VibeSchematic.startParticles($("schem-svg"), () => state);
     window.VibeCurves.drawCurve($("chart-curve"), state, "fan");
     drawTrendPanel(state);
-    C.renderTbSteps($("test-steps"), TB_SEQ, state.functional_tests, null);
+    C.renderTbSteps($("test-steps"), TB_SEQ, state.functional_tests, suiteUi);
     window.VIBE26_READY = true;
   }
 
@@ -72,24 +69,45 @@
 
   async function boot() {
     C.bindLabChrome(refresh);
-    $("ctl-fan").oninput = async () => {
+    $("ctl-fan").oninput = () => {
+      $("room-drive-value").textContent = $("ctl-fan").value + "%";
+    };
+    $("ctl-fan").onchange = async () => {
       const v = Number($("ctl-fan").value) / 100;
       await C.api(P + "/write", { method: "POST", body: JSON.stringify({ key: "supply_fan_command", value: v }) });
       await refresh();
     };
     $("btn-run-tests").onclick = async () => {
+      const run = $("btn-run-tests");
+      run.disabled = true;
       $("test-console").textContent = "Running airside suite…";
-      const ev = await C.runTbSuiteAnimated(P, TB_SEQ, (ui) => {
-        C.renderTbSteps($("test-steps"), TB_SEQ, state?.functional_tests, ui);
-        if (ui.phase === "done" && ui.result) $("test-console").textContent = formatSuite(ui.result);
-      });
-      C.renderTbSteps($("test-steps"), TB_SEQ, ev, { phase: "done", result: ev });
-      await refresh();
-      return ev;
+      try {
+        await C.runTbSuiteAnimated(P, TB_SEQ, (ui) => {
+          suiteUi = ui;
+          C.renderTbSteps($("test-steps"), TB_SEQ, state?.functional_tests, ui);
+          if (ui.phase === "done") $("test-console").textContent = formatSuite(ui.result);
+        });
+        await refresh();
+      } catch (error) {
+        suiteUi = null;
+        C.renderTbSteps($("test-steps"), TB_SEQ, state?.functional_tests, null);
+        $("test-console").textContent = "Suite request failed. " + error.message;
+      } finally {
+        run.disabled = false;
+      }
     };
     await C.api(P + "/control", { method: "POST", body: JSON.stringify({ paused: false, speed: 2 }) });
     await refresh();
-    setInterval(() => refresh(), 850);
+    async function poll() {
+      try {
+        await refresh();
+      } catch {
+        $("room-clock").textContent = "Connection unavailable";
+      } finally {
+        setTimeout(poll, 850);
+      }
+    }
+    setTimeout(poll, 850);
   }
 
   window.vibe26Boot = boot;

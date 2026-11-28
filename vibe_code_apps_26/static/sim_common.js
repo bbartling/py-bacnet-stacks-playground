@@ -24,6 +24,7 @@
 
   async function api(path, opts) {
     const r = await fetch(path, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {}));
+    if (!r.ok) throw new Error("HTTP " + r.status);
     return r.json();
   }
 
@@ -134,6 +135,97 @@
     return { label, text: String(v) };
   }
 
+  function renderTerminalBank(state, fan) {
+    const inventory = state.terminal_inventory || [];
+    const bank = $("terminal-bank");
+    bank.hidden = inventory.length === 0;
+    if (bank.hidden) return;
+    const container = $("terminal-groups");
+    const assumed = inventory.filter((row) => row.source === "assumed_assignment").length;
+    $("terminal-coverage").textContent = `${inventory.length} modeled · ${assumed} inferred assignments`;
+    if (!container.childElementCount) {
+      const groups = new Map();
+      for (const row of inventory) {
+        if (!groups.has(row.zone)) {
+          const group = document.createElement("section");
+          const title = document.createElement("h3");
+          title.textContent = row.zone_label;
+          const branches = document.createElement("ul");
+          group.append(title, branches);
+          container.appendChild(group);
+          groups.set(row.zone, branches);
+        }
+        const item = document.createElement("li");
+        const label = document.createElement("span");
+        label.textContent = row.id;
+        label.title = row.source === "rdf_mapping" ? row.terminal_label || "Mapped in RDF" : "Inferred zone assignment";
+        const value = document.createElement("strong");
+        value.dataset.terminal = row.id;
+        item.append(label, value);
+        groups.get(row.zone).appendChild(item);
+      }
+    }
+    const role = fan ? "discharge_air_volume_flow_rate" : "reheat_water_flow";
+    for (const element of container.querySelectorAll("[data-terminal]")) {
+      const id = element.dataset.terminal;
+      const flow = state.points?.[`${role}@${id}`];
+      if (fan && flow != null && unitMode() === "si") {
+        element.textContent = (flow * 1000).toFixed(1) + " L/s";
+      } else {
+        element.textContent = fan ? fmtFlowM3s(flow) : fmtFlowLs(flow);
+      }
+      if (fan) {
+        element.title = fmtTemp(state.points?.[`terminal_unit_discharge_air_temperature@${id}`]);
+      }
+    }
+  }
+
+  function renderRoom(state, kind) {
+    const p = state.points || {};
+    const fan = kind === "fan";
+    const flow = fan ? fmtFlowM3s : fmtFlowLs;
+    const op = state[fan ? "fan_operating_point" : "pump_operating_point"];
+    const pressure = op?.[fan ? "pressure_pa" : "head_pa"];
+    const dutyPressure = !fan && pressure != null && unitMode() === "imperial"
+      ? (pressure / 6894.757).toFixed(1) + " psi"
+      : fmtPress(pressure);
+    const command = op?.[fan ? "supply_fan_command" : "pump_command"]
+      ?? p[fan ? "supply_fan_command" : "pump_command"];
+    const percent = (value) => value == null ? "—" : Math.round(value <= 1.05 ? value * 100 : value) + "%";
+    const readings = fan
+      ? [flow(p.discharge_air_volume_flow_rate), fmtPress(p.discharge_air_static_pressure),
+        fmtTemp(p.discharge_air_temperature), percent(p.outdoor_air_intake_damper_position)]
+      : [flow(p.hw_loop_flow_m3s), dutyPressure,
+        fmtTemp(p.supply_hot_water_temperature), fmtTemp(p.return_hot_water_temperature)];
+
+    document.querySelectorAll("[data-metric]").forEach((el, i) => { el.textContent = readings[i]; });
+    const clock = $("room-clock");
+    clock.dateTime = state.clock || "";
+    $("btn-pause").textContent = state.paused ? "Resume" : "Pause";
+    $("btn-pause").dataset.paused = String(state.paused);
+    if (document.activeElement !== $("ctl-speed")) {
+      $("ctl-speed").value = state.speed;
+      $("speed-label").textContent = state.speed + "×";
+    }
+    clock.textContent = (state.paused ? "Paused" : "Replay") + " · " + (state.clock || "—").replace("T", " ");
+    const source = state.timeseries_source || {};
+    const dataLabel = source.kind === "energyplus_native_minute" ? "ACME surrogate · EnergyPlus replay"
+      : source.eplus_timestep_note ? "Alfalfa replay · interpolated"
+      : "Simulation replay";
+    $("prov-label").textContent = dataLabel + " · " + state.interval_minutes + " min samples";
+    renderTerminalBank(state, fan);
+    const terminals = state.terminal_inventory?.length || state.topology?.vav_zones?.length;
+    $("claim-tag").textContent = terminals ? terminals + (fan ? " VAV terminals" : " reheat branches") : "";
+    $("room-duty").textContent = op ? flow(op.flow_m3s) + " / " + dutyPressure : "Operating point unavailable";
+    const slider = $("ctl-" + kind);
+    if (document.activeElement !== slider && command != null) {
+      slider.value = parseInt(percent(command), 10);
+      $("room-drive-value").textContent = percent(command);
+    } else if ($("room-drive-value").textContent === "—") {
+      $("room-drive-value").textContent = percent(command);
+    }
+  }
+
   function bindLabChrome(refresh) {
     $("ctl-units").onchange = () => api(window.VIBE_API_PREFIX + "/control", { method: "POST", body: JSON.stringify({ units: $("ctl-units").value  }) }).then(refresh);
     $("ctl-speed").oninput = () => {
@@ -143,7 +235,7 @@
         body: JSON.stringify({ speed: parseFloat($("ctl-speed").value), paused: false }),
       }).then(refresh);
     };
-    $("btn-pause").onclick = () => api(window.VIBE_API_PREFIX + "/control", { method: "POST", body: JSON.stringify({ paused: true }) }).then(refresh);
+    $("btn-pause").onclick = () => api(window.VIBE_API_PREFIX + "/control", { method: "POST", body: JSON.stringify({ paused: $("btn-pause").dataset.paused !== "true" }) }).then(refresh);
     $("btn-1x").onclick = () => api(window.VIBE_API_PREFIX + "/control", { method: "POST", body: JSON.stringify({ paused: false, speed: 1 }) }).then(refresh);
     $("btn-10x").onclick = () => api(window.VIBE_API_PREFIX + "/control", { method: "POST", body: JSON.stringify({ paused: false, speed: 10 }) }).then(refresh);
     const rm = $("ctl-reduced-motion");
@@ -240,6 +332,7 @@
     fmtPress,
     tempColorC,
     bindLabChrome,
+    renderRoom,
     unitMode,
     pointValue,
     formatRole,

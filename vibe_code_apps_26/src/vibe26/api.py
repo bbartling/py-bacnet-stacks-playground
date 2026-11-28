@@ -83,8 +83,7 @@ def create_app(bundle_path: Path | None = None, *, auto_tick: bool = True) -> Fa
     def ticker_loop() -> None:
         while not ticker_stop.is_set():
             if not lab.air._core.paused and lab.air._core.mode == "auto":
-                steps = max(1, int(lab.air._core.speed))
-                lab.tick_both(steps)
+                lab.tick_both()
             ticker_stop.wait(1.0 / max(lab.air._core.speed, 0.25))
 
     @asynccontextmanager
