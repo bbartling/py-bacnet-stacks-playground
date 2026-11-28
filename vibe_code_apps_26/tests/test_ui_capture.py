@@ -120,7 +120,8 @@ def test_hub_and_domain_sims_live(live_server: str) -> None:
             )
             assert badges.get("count", 0) >= 4, badges
             assert badges.get("ok"), (
-                f"badge layout: {badges.get('intersections')} {badges.get('outOfView')} {badges.get('iconHits')}"
+                f"badge layout: {badges.get('intersections')} {badges.get('outOfView')} "
+                f"{badges.get('iconHits')} {badges.get('labelHits')}"
             )
             ortho = page.evaluate(
                 """() => {

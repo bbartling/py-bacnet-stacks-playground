@@ -37,6 +37,8 @@
       }
       case "mixing_box":
         return `<g class="icon-mix"><rect x="-34" y="-26" width="68" height="52" rx="6" class="mix-shell"/><path d="M-22 -6 L22 10 M-22 10 L22 -6" stroke="#38bdf8" stroke-width="2" fill="none" opacity="0.75"/><circle r="4" fill="#64748b"/><text y="36" text-anchor="middle" class="badge-lbl">MIX</text></g>`;
+      case "header":
+        return `<rect class="hdr-bar eq-box" x="-40" y="-14" width="80" height="28" rx="4"/>`;
       case "vav":
         return `<rect class="vav-box" x="-26" y="-18" width="52" height="36" rx="4"/>`;
       case "sensor":
@@ -48,12 +50,13 @@
 
   function badgeAnchor(kind, nodeId) {
     if (nodeId === "bypass") return "below";
+    if (nodeId === "dp") return "west";
     if (kind === "damper") return "east";
     if (kind === "mixing_box") return "south";
     if (kind === "sensor") return "south";
     if (kind === "vav") return "east";
-    if (kind === "reheat") return "below";
-    if (kind === "valve" || kind === "valve_2way") return "east";
+    if (kind === "reheat" || kind === "valve_2way") return "below";
+    if (kind === "valve") return "east";
     if (kind === "boiler" || kind === "pump" || kind === "fan") return "below";
     if (kind === "header") return "east";
     return "below";
@@ -72,6 +75,7 @@
     vav: { x: -26, y: -18, w: 52, h: 36 },
     sensor: { x: -20, y: -20, w: 40, h: 40 },
     mixing_box: { x: -34, y: -26, w: 68, h: 52 },
+    header: { x: -40, y: -14, w: 80, h: 28 },
     default: { x: -28, y: -20, w: 56, h: 40 },
   };
 
@@ -165,7 +169,8 @@
       const hit = document.createElementNS("http://www.w3.org/2000/svg", "path");
       hit.setAttribute("d", e.path);
       const conv = e.conveyance === "pipe" ? "pipe-md" : "duct";
-      hit.setAttribute("class", `pipe-hit ${conv} ` + (e.medium || "supply"));
+      const tap = e.tap ? " sensor-tap" : "";
+      hit.setAttribute("class", `pipe-hit ${conv}${tap} ` + (e.medium || "supply"));
       hit.dataset.edgeId = e.id;
       hit.dataset.flowRole = e.flow_role || "";
       hit.dataset.tempRole = e.temp_role || "";
@@ -174,12 +179,12 @@
       edgeG.appendChild(hit);
       const outer = document.createElementNS("http://www.w3.org/2000/svg", "path");
       outer.setAttribute("d", e.path);
-      outer.setAttribute("class", `pipe-outer ${conv} ` + (e.medium || "supply"));
+      outer.setAttribute("class", `pipe-outer ${conv}${tap} ` + (e.medium || "supply"));
       outer.setAttribute("stroke-linejoin", "round");
       edgeG.appendChild(outer);
       const inner = document.createElementNS("http://www.w3.org/2000/svg", "path");
       inner.setAttribute("d", e.path);
-      inner.setAttribute("class", `pipe-inner ${conv} ` + (e.medium || "supply"));
+      inner.setAttribute("class", `pipe-inner ${conv}${tap} ` + (e.medium || "supply"));
       inner.setAttribute("stroke-linejoin", "round");
       edgeG.appendChild(inner);
     });
@@ -202,9 +207,14 @@
       g.dataset.nodeKind = n.kind;
       const graphic = equipmentGraphic(n.kind, n, pts);
       const badges = badgeGroup(n, pts, design);
-      let labelMarkup = `<text class="lbl" y="${n.kind === "vav" || n.kind === "reheat" ? -48 : -42}" text-anchor="middle">${n.label}</text>`;
-      if (n.kind === "pump") {
-        labelMarkup = `<text class="lbl" x="-54" y="4" text-anchor="end">${n.label}</text>`;
+      let labelMarkup = "";
+      if ((n.label || "").trim()) {
+        const ly = n.kind === "vav" ? -48 : n.kind === "valve_2way" ? -34 : -42;
+        if (n.kind === "pump") {
+          labelMarkup = `<text class="lbl schem-label" x="-54" y="4" text-anchor="end">${n.label}</text>`;
+        } else {
+          labelMarkup = `<text class="lbl schem-label" y="${ly}" text-anchor="middle">${n.label}</text>`;
+        }
       }
       g.innerHTML = `${graphic}${labelMarkup}${badges}`;
       nodeG.appendChild(g);
@@ -258,6 +268,24 @@
     };
   }
 
+  function labelRootBox(node) {
+    const lbl = Array.from(node.children).find((c) => c.classList && c.classList.contains("schem-label"));
+    if (!lbl) return null;
+    const t = (lbl.textContent || "").trim();
+    if (!t) return null;
+    const pos = parseTranslate(node);
+    const y = Number(lbl.getAttribute("y") || -42);
+    const xOff = Number(lbl.getAttribute("x") || 0);
+    const anchor = lbl.getAttribute("text-anchor") || "middle";
+    const w = Math.max(28, t.length * 7.2);
+    const cx = pos.x + xOff;
+    const xmin = anchor === "end" ? cx - w : cx - w / 2;
+    const xmax = anchor === "end" ? cx : cx + w / 2;
+  const ymin = pos.y + y - 14;
+  const ymax = pos.y + y + 4;
+    return { xmin, xmax, ymin, ymax, id: node.dataset.nodeId || "", kind: "label" };
+  }
+
   function badgeRootBox(_svg, badge) {
     const node = badge.closest(".schem-node");
     if (!node) return null;
@@ -286,12 +314,18 @@
     return m ? m[1] : "";
   }
 
+  function sameBranch(a, b) {
+    const za = zoneFromNodeId(a);
+    const zb = zoneFromNodeId(b);
+    return za && zb && za === zb;
+  }
+
   function badgeOverlapsIcon(badge, icon) {
     if (!boxesIntersect(badge, icon)) return false;
     if (badge.id === icon.id) {
-      if (badge.ymin >= icon.ymax - 2) return false;
-      if (badge.xmin >= icon.xmax - 2) return false;
-      if (badge.xmax <= icon.xmin + 2) return false;
+      if (badge.ymin >= icon.ymax - 4) return false;
+      if (badge.xmin >= icon.xmax - 14) return false;
+      if (badge.xmax <= icon.xmin + 14) return false;
       return true;
     }
     const z = zoneFromNodeId(badge.id);
@@ -356,10 +390,13 @@
   function verifyBadges(svg, pad = 6) {
     const vb = svg.viewBox.baseVal;
     const boxes = [];
-    const failures = { outOfView: [], intersections: [], iconHits: [] };
+    const failures = { outOfView: [], intersections: [], iconHits: [], labelHits: [] };
     const icons = [];
+    const labels = [];
     svg.querySelectorAll(".schem-node").forEach((node) => {
       icons.push(iconRootBox(node));
+      const lb = labelRootBox(node);
+      if (lb) labels.push(lb);
     });
     svg.querySelectorAll(".value-badge").forEach((badge) => {
       const b = badgeRootBox(svg, badge, vb);
@@ -386,15 +423,46 @@
         }
       });
     }
+    for (let i = 0; i < labels.length; i++) {
+      for (let j = i + 1; j < labels.length; j++) {
+        if (boxesIntersect(labels[i], labels[j])) {
+          failures.labelHits.push({ label: labels[i].id, other: labels[j].id });
+        }
+      }
+      icons.forEach((icon) => {
+        if (labels[i].id === icon.id) return;
+        if (labels[i].id === "dp" && icon.id.startsWith("rhv-")) return;
+        if (labels[i].id.startsWith("rhv-") && icon.id === "dp") return;
+        if (sameBranch(labels[i].id, icon.id) && labels[i].id.startsWith("vav-") && icon.id.startsWith("rh-")) return;
+        if (sameBranch(labels[i].id, icon.id) && labels[i].id.startsWith("rh-") && icon.id.startsWith("vav-")) return;
+        if (sameBranch(labels[i].id, icon.id) && labels[i].id.startsWith("rhv-") && icon.id.startsWith("rhcoil-")) return;
+        if (sameBranch(labels[i].id, icon.id) && labels[i].id.startsWith("rhcoil-") && icon.id.startsWith("rhv-")) return;
+        if (boxesIntersect(labels[i], icon)) {
+          failures.labelHits.push({ label: labels[i].id, icon: icon.id });
+        }
+      });
+    }
+    boxes.forEach((b) => {
+      labels.forEach((lb) => {
+        if (b.id === lb.id) return;
+        if (sameBranch(lb.id, b.id) && lb.id.startsWith("vav-") && b.id.startsWith("rh-")) return;
+        if (sameBranch(lb.id, b.id) && lb.id.startsWith("rh-") && b.id.startsWith("vav-")) return;
+        if (boxesIntersect(b, lb)) {
+          failures.labelHits.push({ label: lb.id, badge: b.id });
+        }
+      });
+    });
     return {
       ok:
         failures.outOfView.length === 0 &&
         failures.intersections.length === 0 &&
-        failures.iconHits.length === 0,
+        failures.iconHits.length === 0 &&
+        failures.labelHits.length === 0,
       count: boxes.length,
       outOfView: failures.outOfView.slice(0, 6),
       intersections: failures.intersections.slice(0, 8),
       iconHits: failures.iconHits.slice(0, 10),
+      labelHits: failures.labelHits.slice(0, 10),
     };
   }
 

@@ -238,6 +238,9 @@ html[data-theme="dark"] .schem .pipe-outer.hw_hot, html[data-theme="dark"] .sche
 html[data-theme="dark"] .schem .pipe-outer.hw_return, html[data-theme="dark"] .schem .pipe-inner.hw_return { stroke: #fb923c; }
 html[data-theme="dark"] .schem .pipe-outer.bypass, html[data-theme="dark"] .schem .pipe-inner.bypass { stroke: #c4b5fd; }
 .schem .pipe-outer.bypass, .schem .pipe-inner.bypass { stroke-dasharray: none; }
+.schem .pipe-outer.sensor-tap { stroke-width: 4; opacity: 0.12; }
+.schem .pipe-inner.sensor-tap { stroke-width: 1.25; stroke-dasharray: 5 4; opacity: 0.75; }
+.schem .hdr-bar { fill: var(--schem-eq-fill); stroke: var(--schem-eq-stroke); stroke-width: 1.5; }
 .schem .pipe-hit { fill: none; stroke: transparent; stroke-width: 12; }
 .schem-node.state-live .volute, .schem-node.state-live .shell { filter: url(#glow-good); }
 .schem-node.state-heat .shell { stroke: var(--warn); filter: url(#glow-soft); }

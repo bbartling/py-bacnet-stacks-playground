@@ -40,13 +40,13 @@ def _node(
     x: float,
     y: float,
     *,
-    label: str = "",
+    label: str | None = None,
     readouts: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     return {
         "id": nid,
         "kind": kind,
-        "label": label or nid,
+        "label": nid if label is None else label,
         "x": snap(x),
         "y": snap(y),
         "readouts": readouts or [],
@@ -63,6 +63,7 @@ def _edge(
     flow_role: str = "",
     temp_role: str = "",
     conveyance: str = "duct",
+    tap: bool = False,
 ) -> dict[str, Any]:
     return {
         "id": eid,
@@ -73,6 +74,7 @@ def _edge(
         "flow_role": flow_role,
         "temp_role": temp_role,
         "conveyance": conveyance,
+        "tap": tap,
     }
 
 
@@ -205,8 +207,14 @@ def build_waterside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
     hdr_x = snap(544)
     hx0 = snap(336)
     pipe_x = snap(boi_x - 32)
-    byp_x = snap(856)
-    hdr_r = snap(832)
+    branch_x0 = snap(392)
+    branch_gap = 120
+    dp_x = snap(hdr_x)
+    dp_y = snap((hws_y + hwr_y) / 2)
+    n_row = min(len(zones), 5)
+    last_vx = branch_x0 + (n_row - 1) * branch_gap if n_row else branch_x0
+    hdr_r = snap(last_vx + 24)
+    byp_x = snap(hdr_r + 104)
     nodes = [
         _node(
             "boiler",
@@ -233,8 +241,7 @@ def build_waterside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
         ),
         _node("sup_hdr", "header", hdr_x, hws_y, label="HWS hdr", readouts=[_read("supply_hot_water_temperature", "temp_c", "T")]),
         _node("ret_hdr", "header", hdr_x, hwr_y, label="HWR hdr", readouts=[_read("return_hot_water_temperature", "temp_c", "T")]),
-        _node("dp", "sensor", snap(288), snap(248), label="DP", readouts=[_read("hw_differential_pressure_pa", "pressure_pa", "dP")]),
-        _node("bypass", "valve", byp_x, snap((hws_y + hwr_y) / 2), label="Bypass", readouts=[_read("hw_bypass_valve_position", "percent", "BP")]),
+        _node("dp", "sensor", dp_x, dp_y, label="DP", readouts=[_read("hw_differential_pressure_pa", "pressure_pa", "dP")]),
     ]
     edges = [
         _edge(
@@ -269,7 +276,31 @@ def build_waterside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
             temp_role="return_hot_water_temperature",
             conveyance="pipe",
         ),
-        _edge("e-dp-tie", "sup_hdr", "dp", orth((hx0 + 48, hws_y + 32), (snap(288), hws_y + 32), (snap(288), snap(248) - 20)), medium="hw", flow_role="hw_differential_pressure_pa", conveyance="pipe"),
+        _edge(
+            "e-dp-hws",
+            "sup_hdr",
+            "dp",
+            orth((dp_x, hws_y), (dp_x, dp_y - 22)),
+            medium="hw_hot",
+            flow_role="hw_differential_pressure_pa",
+            conveyance="pipe",
+            tap=True,
+        ),
+        _edge(
+            "e-dp-hwr",
+            "dp",
+            "ret_hdr",
+            orth((dp_x, dp_y + 22), (dp_x, hwr_y)),
+            medium="hw_return",
+            flow_role="hw_differential_pressure_pa",
+            conveyance="pipe",
+            tap=True,
+        ),
+    ]
+    nodes.append(
+        _node("bypass", "valve", byp_x, dp_y, label="Bypass", readouts=[_read("hw_bypass_valve_position", "percent", "BP")]),
+    )
+    edges.append(
         _edge(
             "e-bypass-loop",
             "sup_hdr",
@@ -279,11 +310,10 @@ def build_waterside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
             flow_role="hw_bypass_valve_position",
             temp_role="supply_hot_water_temperature",
             conveyance="pipe",
-        ),
-    ]
+        )
+    )
     for i, zone in enumerate(zones):
-        vx, vy = _vav_positions(len(zones), x0=snap(392), y1=snap(304), y2=snap(392), cols=5, gap=120)[i]
-        short = _zone_label(zone)
+        vx, vy = _vav_positions(len(zones), x0=branch_x0, y1=snap(304), y2=snap(392), cols=5, gap=branch_gap)[i]
         vnid = f"rhv-{zone}"
         cnid = f"rhcoil-{zone}"
         coil_y = snap(vy + 32)
@@ -293,11 +323,20 @@ def build_waterside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
                 "valve_2way",
                 vx,
                 vy,
-                label=f"RH {short}",
+                label=f"RH-{i + 1}",
+                readouts=[],
+            )
+        )
+        nodes.append(
+            _node(
+                cnid,
+                "reheat",
+                vx,
+                coil_y,
+                label="",
                 readouts=[_read(f"terminal_unit_heating_valve_position_command@{zone}", "percent", "V")],
             )
         )
-        nodes.append(_node(cnid, "reheat", vx, coil_y, label="", readouts=[]))
         edges.append(
             _edge(
                 f"e-sup-{zone}",
@@ -330,7 +369,7 @@ def build_waterside_topology(bundle: dict[str, Any]) -> dict[str, Any]:
         "design": {"pump_m3s": design},
         "nodes": nodes,
         "edges": edges,
-        "viewBox": "32 32 1008 608",
+        "viewBox": "32 32 1040 608",
         "grid": G,
         "vav_zones": zones,
     }
