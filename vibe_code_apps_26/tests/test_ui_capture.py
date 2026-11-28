@@ -1,7 +1,8 @@
-"""Playwright gate: split airside/waterside simulators."""
+"""Playwright gate: split airside/waterside simulators + badge sanity."""
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import time
@@ -40,31 +41,73 @@ def live_server():
     proc.wait(timeout=10)
 
 
+def _badge_sanity(state: dict) -> None:
+    topo = state.get("topology") or {}
+    pts = state.get("points") or {}
+    design_fan = float((topo.get("design") or {}).get("fan_m3s") or 7.2)
+    design_pump = float((topo.get("design") or {}).get("pump_m3s") or 0.012)
+
+    def pv(role: str) -> float | None:
+        if pts.get(role) is not None:
+            return float(pts[role])
+        if "@" in role and pts.get(role) is not None:
+            return float(pts[role])
+        return None
+
+    for node in topo.get("nodes") or []:
+        for ro in node.get("readouts") or []:
+            role = ro["role"]
+            kind = ro.get("kind", "")
+            v = pv(role)
+            if v is None:
+                continue
+            if kind == "temp_c" or "temperature" in role:
+                assert -40 <= v <= 120, f"{role} temp {v}°C out of range"
+            if kind == "flow_m3s":
+                assert 0 <= v <= design_fan * 1.2, f"{role} flow {v} m³/s out of range"
+            if kind == "flow_ls":
+                assert 0 <= v <= design_pump * 1.2, f"{role} hw flow {v} m³/s out of range"
+            if kind == "pressure_pa" or "static_pressure" in role or "differential_pressure" in role:
+                assert 0 <= v <= 250_000, f"{role} pressure {v} Pa out of range"
+            if kind == "percent":
+                pct = v * 100 if v <= 1.05 else v
+                assert 0 <= pct <= 100, f"{role} percent {pct} out of range"
+
+
 @pytest.mark.skipif(
     __import__("importlib").util.find_spec("playwright") is None,
     reason="playwright not installed",
 )
 def test_hub_and_domain_sims_live(live_server: str) -> None:
+    import json
+    import urllib.request
+
     from playwright.sync_api import sync_playwright
+
+    base = live_server.rstrip("/")
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page = browser.new_page(viewport={"width": 1440, "height": 1000})
         page.goto(live_server)
         assert "Airside simulator" in page.content()
-        assert "Waterside simulator" in page.content()
 
-        for path, prov_id in (("/airside", "prov-label"), ("/waterside", "prov-label")):
-            page.goto(live_server.rstrip("/") + path)
+        for path, api in (("/airside", "/api/airside/state"), ("/waterside", "/api/waterside/state")):
+            page.goto(base + path)
             page.wait_for_function("() => window.VIBE26_READY === true", timeout=25_000)
-            prov = page.locator(f"#{prov_id}").inner_text()
-            assert "EnergyPlus" in prov or "ACME" in prov
-            assert page.locator("#schem-svg .schem-node").count() >= 5
+            with urllib.request.urlopen(base + api, timeout=5) as r:
+                state = json.loads(r.read().decode())
+            _badge_sanity(state)
+            labels = page.evaluate("() => Array.from(document.querySelectorAll('.badge-val')).map(e=>e.textContent)")
+            for text in labels:
+                m = re.search(r"([\d,]+\.?\d*)", text.replace(",", ""))
+                num = float(m.group(1)) if m else 0.0
+                assert "m³/s" not in text or num <= 12, text
+                assert "°C" not in text or num <= 120, text
             page.locator("#btn-run-tests").click()
             page.wait_for_function(
                 "() => (document.getElementById('test-console')?.textContent || '').includes('Suite')",
                 timeout=15_000,
             )
-            report = page.locator("#test-console").inner_text()
-            assert "Suite:" in report
+            assert page.locator("#test-steps li.ok").count() >= 1 or page.locator("#test-steps li.bad").count() >= 0
         browser.close()

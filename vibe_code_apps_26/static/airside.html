@@ -24,18 +24,28 @@
       <label><input type="checkbox" id="ctl-reduced-motion" /> Reduced motion</label>
     </div>
   </header>
-  <div class="domain-grid">
+  <div class="lab-upper">
     <section class="card schem-card">
       <h3>Airside schematic <span id="claim-tag" class="mono curve-src"></span></h3>
-      <div class="schem-wrap">
+      <div class="schem-wrap schem-wide">
         <svg id="schem-svg" class="pid schem" aria-label="Airside schematic"></svg>
-        <canvas id="schem-canvas" class="schem-overlay" width="980" height="420"></canvas>
+        <canvas id="schem-canvas" class="schem-overlay"></canvas>
       </div>
       <label class="drag-label">Supply fan VFD <input id="ctl-fan" type="range" min="15" max="100" value="72" /></label>
     </section>
-    <section class="card">
+    <section class="card curve-panel">
       <h3>Fan curve + system <span id="curve-src" class="mono curve-src"></span></h3>
-      <canvas id="chart-curve" class="trend" width="460" height="240"></canvas>
+      <canvas id="chart-curve" class="curve-lg"></canvas>
+    </section>
+  </div>
+  <div class="lab-lower">
+    <section class="card trend-panel">
+      <h3>Live trend strip</h3>
+      <canvas id="chart-trends" class="trend wide"></canvas>
+    </section>
+    <section class="card">
+      <h3>T&amp;B state machine</h3>
+      <ol id="test-steps" class="tb-steps mono"></ol>
     </section>
     <section class="card test-card">
       <h3>Airside test report</h3>
@@ -47,6 +57,7 @@
   <script src="/static/sim_common.js"></script>
   <script src="/static/schematic.js"></script>
   <script src="/static/curves.js"></script>
+  <script src="/static/trends.js"></script>
   <script src="/static/airside.js"></script>
 </body>
 </html>

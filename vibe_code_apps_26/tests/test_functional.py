@@ -8,6 +8,7 @@ def test_ahu_recirc_passes_on_fixture():
     assert ev.test_id == "ahu.recirc"
     assert ev.passed
     assert all(h["passed"] for h in ev.hooks)
+    assert "0.00°C" not in ev.summary
 
 
 def test_vav_max_cool_after_recirc():

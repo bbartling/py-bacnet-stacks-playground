@@ -86,8 +86,8 @@ def run_capture(base: str, *, headless: bool = True) -> list[Path]:
         print(f"wrote {written[-1]}")
 
         for route, stem, panel in (
-            ("/airside", "acme_airside", ".domain-grid"),
-            ("/waterside", "acme_waterside", ".domain-grid"),
+            ("/airside", "acme_airside", ".schem-card"),
+            ("/waterside", "acme_waterside", ".schem-card"),
         ):
             page = browser.new_page(viewport={"width": 1440, "height": 900})
             page.goto(base + route)

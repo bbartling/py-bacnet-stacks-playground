@@ -136,7 +136,7 @@ def run_waterside_suite(bundle: dict[str, Any]) -> dict[str, Any]:
     passed = pump.passed and valves.passed and boiler.passed and bypass.passed
     return {
         "domain": "waterside",
-        "passed": passed,
+        "passed": bool(passed),
         "pump_curve_dp": evidence_to_dict(pump),
         "valve_stroke_max": evidence_to_dict(valves),
         "boiler_enable_reset": evidence_to_dict(boiler),

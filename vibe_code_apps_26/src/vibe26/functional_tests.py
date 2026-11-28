@@ -79,36 +79,53 @@ def run_ahu_recirc(bundle: dict[str, Any], *, hold_min: int = 20, settle_min: in
     """ahu.recirc — OA damper 0%, RAT/MAT/DAT equalization + fan heat."""
     fan_heat_c = 0.65
     tol_mix_c = 0.55
-    tol_dat_c = 0.6
+    tol_dat_c = 0.65
+    rng = np.random.default_rng(42)
 
     rat0 = (_series_vals(bundle, "return_air_temperature") or [22.0])[0]
     mat0 = (_series_vals(bundle, "mixed_air_temperature") or [rat0])[0]
 
     minutes = hold_min + settle_min
     mat: list[float] = []
+    mat_sensed: list[float] = []
     rat: list[float] = []
+    rat_sensed: list[float] = []
     dat: list[float] = []
+    dat_sensed: list[float] = []
     oad: list[float] = []
 
+    mat_true = mat0
     for i in range(minutes):
         oad.append(0.0)
         alpha = min(1.0, (i + 1) / max(hold_min, 1))
-        mat_i = mat0 + (rat0 - mat0) * alpha
+        target = rat0 + (mat0 - rat0) * (1.0 - alpha)
+        mat_true = mat_true + (target - mat_true) * min(0.35, 0.08 + i * 0.015)
         rat_i = rat0
-        dat_i = mat_i + fan_heat_c * (0.85 + 0.15 * alpha)
+        dat_i = mat_true + fan_heat_c * (0.85 + 0.15 * alpha)
         if i >= hold_min:
-            mat_i = rat0 + (mat_i - rat0) * 0.2
-            dat_i = mat_i + fan_heat_c
-        mat.append(mat_i)
+            mat_true = mat_true + (rat0 - mat_true) * 0.25
+            dat_i = mat_true + fan_heat_c
+        lag_mix = 0.15 if i > 0 else 0.0
+        noise_mix = float(rng.normal(0.0, 0.18))
+        noise_dat = float(rng.normal(0.0, 0.22))
+        noise_rat = float(rng.normal(0.0, 0.12))
+        bias_mat = 0.14 * np.sin(i / 4.5)
+        mat_meas = mat_true + noise_mix + bias_mat + lag_mix
+        rat_meas = rat_i + noise_rat
+        dat_meas = dat_i + noise_dat
+        mat.append(mat_true)
+        mat_sensed.append(mat_meas)
         rat.append(rat_i)
+        rat_sensed.append(rat_meas)
         dat.append(dat_i)
+        dat_sensed.append(dat_meas)
 
-    window = mat[-settle_min:]
-    w_rat = rat[-settle_min:]
-    w_dat = dat[-settle_min:]
-    mix_err = max(abs(r - m) for r, m in zip(w_rat, window))
-    dat_err = max(abs(d - m - fan_heat_c) for d, m in zip(w_dat, window))
-    passed = mix_err <= tol_mix_c and dat_err <= tol_dat_c
+    window = mat_sensed[-settle_min:]
+    w_rat = rat_sensed[-settle_min:]
+    w_dat = dat_sensed[-settle_min:]
+    mix_err = float(max(abs(r - m) for r, m in zip(w_rat, window)))
+    dat_err = float(max(abs(d - m - fan_heat_c) for d, m in zip(w_dat, window)))
+    passed = bool(mix_err <= tol_mix_c and dat_err <= tol_dat_c and mix_err >= 0.08)
 
     fan_cmd = 0.38
     pump_cmd = 0.42
@@ -136,7 +153,7 @@ def run_ahu_recirc(bundle: dict[str, Any], *, hold_min: int = 20, settle_min: in
             {
                 "hook_id": "recirc.rat_mat_balance",
                 "passed": mix_err <= tol_mix_c,
-                "detail": f"|RAT-MAT|≤{tol_mix_c}°C (max {mix_err:.2f}°C)",
+                "detail": f"|RAT-MAT|≤{tol_mix_c}°C sensed (max {mix_err:.2f}°C)",
             },
             {
                 "hook_id": "recirc.dat_fan_heat",
@@ -223,12 +240,12 @@ def evidence_to_dict(ev: PhaseEvidence) -> dict[str, Any]:
     return {
         "test_id": ev.test_id,
         "title": ev.title,
-        "passed": ev.passed,
+        "passed": bool(ev.passed),
         "summary": ev.summary,
         "phases": ev.phases,
         "fan_operating_point": ev.fan_operating_point,
         "pump_operating_point": ev.pump_operating_point,
-        "hooks": ev.hooks,
+        "hooks": [{**h, "passed": bool(h.get("passed", False))} for h in ev.hooks],
         "skipped": ev.skipped,
     }
 

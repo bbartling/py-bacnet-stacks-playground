@@ -3,6 +3,21 @@
   "use strict";
 
   const C = window.VibeSimCommon;
+  const opTrail = [];
+
+  function setupCanvas(canvas, cssH) {
+    const wrap = canvas.parentElement;
+    const w = wrap ? wrap.clientWidth - 8 : 520;
+    const h = cssH || 420;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.style.width = w + "px";
+    canvas.style.height = h + "px";
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
 
   function curveScale(w, h, xs, ys, pad) {
     const xmin = Math.min(...xs);
@@ -23,7 +38,7 @@
     const start = Math.ceil(min / tick) * tick;
     const out = [];
     for (let v = start; v <= max + tick * 0.01; v += tick) out.push(v);
-    return { ticks: out, tick };
+    return out;
   }
 
   function fanFlowAxis() {
@@ -48,7 +63,8 @@
 
   function drawAxes(ctx, w, h, pad, scale, yKey, yLabel, flowAxis) {
     const { sx, sy, xmin, xmax, ymin, ymax } = scale;
-    ctx.strokeStyle = "#334155";
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 1;
     const x0 = sx(xmin);
     const y0 = sy(ymin);
     const x1 = sx(xmax);
@@ -58,26 +74,42 @@
     ctx.lineTo(x1, y0);
     ctx.lineTo(x1, y1);
     ctx.stroke();
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "10px ui-sans-serif, system-ui";
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "12px ui-sans-serif, system-ui";
     ctx.textAlign = "center";
-    ctx.fillText(flowAxis.title, x0 + (x1 - x0) / 2, y0 + 38);
+    ctx.fillText(flowAxis.title, x0 + (x1 - x0) / 2, y0 + 42);
     ctx.save();
-    ctx.translate(Math.max(14, pad.left * 0.42), (y1 + y0) / 2);
+    ctx.translate(Math.max(18, pad.left * 0.38), (y1 + y0) / 2);
     ctx.rotate(-Math.PI / 2);
     ctx.fillText(yLabel, 0, 0);
     ctx.restore();
-    niceTicks(xmin, xmax, 5).ticks.forEach((v) => {
+    niceTicks(xmin, xmax, 6).forEach((v) => {
       const x = sx(v);
-      ctx.fillStyle = "#64748b";
+      ctx.strokeStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.moveTo(x, y0);
+      ctx.lineTo(x, y0 + 5);
+      ctx.stroke();
+      ctx.fillStyle = "#94a3b8";
       ctx.textAlign = "center";
-      ctx.fillText(flowAxis.formatTick(v), x, y0 + 12);
+      ctx.font = "11px ui-sans-serif";
+      ctx.fillText(flowAxis.formatTick(v), x, y0 + 16);
     });
-    const fmtY = (y) => (yKey === "head_pa" && y >= 10000 ? (y / 1000).toFixed(0) + " kPa" : y >= 1000 ? (y / 1000).toFixed(1) + " kPa" : y.toFixed(0) + " Pa");
-    niceTicks(ymin, ymax, 4).ticks.forEach((v) => {
+    const fmtY = (y) => {
+      if (y >= 1000) return (y / 1000).toFixed(1) + " kPa";
+      return y.toFixed(0) + " Pa";
+    };
+    niceTicks(ymin, ymax, 5).forEach((v) => {
+      const y = sy(v);
+      ctx.strokeStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.moveTo(x0 - 5, y);
+      ctx.lineTo(x0, y);
+      ctx.stroke();
+      ctx.fillStyle = "#94a3b8";
       ctx.textAlign = "right";
-      ctx.fillStyle = "#64748b";
-      ctx.fillText(fmtY(v), x0 - 8, sy(v) + 3);
+      ctx.font = "11px ui-sans-serif";
+      ctx.fillText(fmtY(v), x0 - 8, y + 4);
     });
   }
 
@@ -104,10 +136,8 @@
 
   function drawCurve(canvas, state, kind) {
     if (!canvas || !state) return;
-    const ctx = canvas.getContext("2d");
-    const w = canvas.width;
-    const h = canvas.height;
-    const pad = { left: kind === "fan" ? 62 : 68, right: 18, top: 12, bottom: 46 };
+    const { ctx, w, h } = setupCanvas(canvas, 420);
+    const pad = { left: kind === "fan" ? 68 : 72, right: 22, top: 16, bottom: 52 };
     ctx.clearRect(0, 0, w, h);
     const curve = kind === "fan" ? state.fan_curve : state.pump_curve;
     const op = kind === "fan" ? state.fan_operating_point : state.pump_operating_point;
@@ -115,22 +145,49 @@
     const pts = curve.flow_vs_pressure || curve.flow_vs_head || [];
     const sys = curve.system_curve || [];
     const yKey = kind === "fan" ? "pressure_pa" : "head_pa";
-    const speed = kind === "fan" ? Number(op?.supply_fan_command ?? state.points?.supply_fan_command ?? 0.7) : Number(op?.pump_command ?? state.points?.pump_command ?? 0.5);
+    const cmdRaw = kind === "fan" ? Number(op?.supply_fan_command ?? state.points?.supply_fan_command ?? 0.7) : Number(op?.pump_command ?? state.points?.pump_command ?? 0.5);
+    const speed = cmdRaw <= 1.05 ? cmdRaw : cmdRaw / 100;
     const atSpeed = affinity(pts, speed, yKey);
-    const allX = pts.concat(sys, atSpeed).map((p) => p.flow_m3s);
-    const allY = pts.concat(sys, atSpeed).map((p) => p[yKey]);
+    const families = curve.vfd_speed_curves || [];
+    const familyPts = families.flatMap((f) => f.flow_vs_pressure || f.flow_vs_head || []);
+    const allPts = pts.concat(sys, atSpeed, familyPts);
+    const allX = allPts.map((p) => p.flow_m3s);
+    const allY = allPts.map((p) => p[yKey]);
     const scale = curveScale(w, h, allX, allY, pad);
+    ctx.fillStyle = "#0a0f16";
+    ctx.fillRect(0, 0, w, h);
     drawAxes(ctx, w, h, pad, scale, yKey, kind === "fan" ? "ΔP (Pa)" : "Head (Pa)", kind === "fan" ? fanFlowAxis() : pumpFlowAxis());
-    strokeCurve(ctx, scale, sys, yKey, "#64748b", 1.5, [5, 4]);
-    strokeCurve(ctx, scale, pts, yKey, "rgba(56,189,248,0.35)", 1.25);
-    strokeCurve(ctx, scale, atSpeed, yKey, kind === "fan" ? "#38bdf8" : "#f472b6", 2.5);
+    families.forEach((fam) => {
+      const sr = fam.speed_ratio || 1;
+      if (Math.abs(sr - speed) < 0.04) return;
+      strokeCurve(ctx, scale, fam.flow_vs_pressure || fam.flow_vs_head || [], yKey, "rgba(56,189,248,0.22)", 1.2, [3, 4]);
+    });
+    strokeCurve(ctx, scale, sys, yKey, "#64748b", 2, [6, 4]);
+    strokeCurve(ctx, scale, pts, yKey, "rgba(56,189,248,0.4)", 1.5);
+    strokeCurve(ctx, scale, atSpeed, yKey, kind === "fan" ? "#38bdf8" : "#f472b6", 3);
     if (op?.flow_m3s != null && op[yKey] != null) {
+      const ox = scale.sx(op.flow_m3s);
+      const oy = scale.sy(op[yKey]);
+      opTrail.push({ x: ox, y: oy, t: Date.now() });
+      while (opTrail.length > 24) opTrail.shift();
+      opTrail.forEach((p, i) => {
+        ctx.fillStyle = `rgba(251, 191, 36, ${0.15 + (i / opTrail.length) * 0.5})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3 + i * 0.15, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.shadowBlur = 16;
+      ctx.shadowColor = "#fbbf24";
       ctx.fillStyle = "#fbbf24";
       ctx.beginPath();
-      ctx.arc(scale.sx(op.flow_m3s), scale.sy(op[yKey]), 6, 0, Math.PI * 2);
+      ctx.arc(ox, oy, 8, 0, Math.PI * 2);
       ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1;
+      ctx.stroke();
     }
   }
 
-  window.VibeCurves = { drawCurve };
+  window.VibeCurves = { drawCurve, setupCanvas };
 })();

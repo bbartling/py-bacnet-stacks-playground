@@ -79,7 +79,7 @@ def run_airside_suite(bundle: dict[str, Any]) -> dict[str, Any]:
     passed = recirc.passed and max_cool.passed and static.passed and damper.passed
     return {
         "domain": "airside",
-        "passed": passed,
+        "passed": bool(passed),
         "recirc": evidence_to_dict(recirc),
         "max_cool": evidence_to_dict(max_cool),
         "static_pressure_reset": evidence_to_dict(static),

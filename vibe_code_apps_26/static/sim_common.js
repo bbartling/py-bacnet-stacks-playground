@@ -2,6 +2,15 @@
 (() => {
   "use strict";
 
+  const LIMITS = {
+    temp_c: { min: -40, max: 120 },
+    flow_m3s: { min: 0, maxFactor: 1.2 },
+    flow_ls: { min: 0, maxFactor: 1.2 },
+    pressure_pa: { min: 0, max: 250_000 },
+    percent: { min: 0, max: 100 },
+    status: { min: 0, max: 1 },
+  };
+
   function prefersReducedMotion() {
     return (
       document.documentElement.dataset.reducedMotion === "true" ||
@@ -62,8 +71,71 @@
     return `rgb(${r}, 100, ${b})`;
   }
 
+  function pointValue(pts, roleSpec) {
+    if (!pts || !roleSpec) return null;
+    const role = typeof roleSpec === "string" ? roleSpec : roleSpec.role;
+    if (pts[role] != null) return Number(pts[role]);
+    if (role.includes("@")) {
+      const zone = role.split("@")[1];
+      const base = role.split("@")[0];
+      const keys = [role, `${base}@${zone}`, `vav_flow:${zone}`, `zone:${zone}`];
+      for (const k of keys) {
+        if (pts[k] != null) return Number(pts[k]);
+      }
+      return null;
+    }
+    return null;
+  }
+
+  function formatRole(pts, roleSpec, design) {
+    const kind = typeof roleSpec === "string" ? "auto" : roleSpec.kind || "auto";
+    const role = typeof roleSpec === "string" ? roleSpec : roleSpec.role;
+    const label = typeof roleSpec === "string" ? "" : roleSpec.label || "";
+    let v = pointValue(pts, roleSpec);
+    if (v == null) return null;
+    const inferred =
+      kind !== "auto"
+        ? kind
+        : role.includes("temperature")
+          ? "temp_c"
+          : role.includes("volume_flow")
+            ? "flow_m3s"
+            : role === "hw_loop_flow_m3s"
+              ? "flow_ls"
+              : role.includes("pressure") || role.includes("static")
+                ? "pressure_pa"
+                : role.includes("command") || role.includes("damper") || role.includes("valve") || role.includes("position")
+                  ? "percent"
+                  : role.includes("status")
+                    ? "status"
+                    : "number";
+    if (inferred === "temp_c") {
+      if (v > 200) return null;
+      if (v < LIMITS.temp_c.min || v > LIMITS.temp_c.max) return null;
+      return { label: label || "T", text: fmtTemp(v) };
+    }
+    if (inferred === "flow_m3s") {
+      const cap = (design?.fan_m3s || 7.5) * LIMITS.flow_m3s.maxFactor;
+      if (v < 0 || v > cap) v = Math.min(cap, Math.max(0, v));
+      return { label: label || "Q", text: fmtFlowM3s(v) };
+    }
+    if (inferred === "flow_ls") {
+      const cap = (design?.pump_m3s || 0.012) * LIMITS.flow_ls.maxFactor;
+      if (v < 0 || v > cap) return null;
+      return { label: label || "Q", text: fmtFlowLs(v) };
+    }
+    if (inferred === "pressure_pa") return { label: label || "P", text: fmtPress(v) };
+    if (inferred === "percent") {
+      const pct = v <= 1.05 ? v * 100 : v;
+      if (pct < 0 || pct > 100) return null;
+      return { label: label || "pos", text: pct.toFixed(0) + "%" };
+    }
+    if (inferred === "status") return { label: label || "st", text: v > 0.5 ? "ON" : "OFF" };
+    return { label, text: String(v) };
+  }
+
   function bindLabChrome(refresh) {
-    $("ctl-units").onchange = () => api(window.VIBE_API_PREFIX + "/control", { method: "POST", body: JSON.stringify({ units: $("ctl-units").value }) }).then(refresh);
+    $("ctl-units").onchange = () => api(window.VIBE_API_PREFIX + "/control", { method: "POST", body: JSON.stringify({ units: $("ctl-units").value  }) }).then(refresh);
     $("ctl-speed").oninput = () => {
       $("speed-label").textContent = $("ctl-speed").value + "×";
       api(window.VIBE_API_PREFIX + "/control", {
@@ -94,5 +166,8 @@
     tempColorC,
     bindLabChrome,
     unitMode,
+    pointValue,
+    formatRole,
+    LIMITS,
   };
 })();
