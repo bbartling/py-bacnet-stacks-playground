@@ -1,9 +1,17 @@
+from pathlib import Path
+
+import pytest
+
+from vibe26.export_lab import load_lab_bundle
 from vibe26.sizing import (
     _parse_eio,
     affinity_fan_curves,
     affinity_pump_curves,
+    affinity_scale_curve,
     curve_is_falling_with_flow,
     intersect_curves,
+    operating_point_from_curves,
+    operating_point_residual,
 )
 
 
@@ -37,3 +45,54 @@ def test_fan_pressure_falls_with_vfd_families():
     assert fan[0]["pressure_pa"] > fan[-1]["pressure_pa"]
     assert curves["system_curve"][-1]["pressure_pa"] > curves["system_curve"][0]["pressure_pa"]
     assert len(curves.get("vfd_speed_curves") or []) == 3
+
+
+@pytest.mark.parametrize("speed", [0.45, 0.85, 1.0])
+def test_fan_operating_point_on_both_curves(speed: float):
+    fan_c = affinity_fan_curves(2.485, 600.0, 4800.0)
+    op = operating_point_from_curves(
+        fan_c["flow_vs_pressure"],
+        fan_c["system_curve"],
+        y_key="pressure_pa",
+        speed_ratio=speed,
+    )
+    assert op is not None
+    scaled = affinity_scale_curve(fan_c["flow_vs_pressure"], speed, "pressure_pa")
+    assert operating_point_residual(op, scaled, fan_c["system_curve"], y_key="pressure_pa") < 0.01
+
+
+@pytest.mark.parametrize("speed", [0.42, 0.65, 0.88])
+def test_pump_operating_point_on_both_curves(speed: float):
+    pump_c = affinity_pump_curves(0.0118, 128_000.0, 850.0)
+    op = operating_point_from_curves(
+        pump_c["flow_vs_head"],
+        pump_c["system_curve"],
+        y_key="head_pa",
+        speed_ratio=speed,
+    )
+    assert op is not None
+    scaled = affinity_scale_curve(pump_c["flow_vs_head"], speed, "head_pa")
+    assert operating_point_residual(op, scaled, pump_c["system_curve"], y_key="head_pa") < 0.01
+
+
+def test_lab_bundle_fan_pump_operating_points_residual():
+    bundle = load_lab_bundle(Path(__file__).resolve().parents[1] / "fixtures" / "lab_bundle.json")
+    fan = (bundle.get("curves", {}).get("fans") or [{}])[0]
+    pump = (bundle.get("curves", {}).get("pumps") or [{}])[0]
+    fop = operating_point_from_curves(
+        fan.get("flow_vs_pressure") or [],
+        fan.get("system_curve") or [],
+        y_key="pressure_pa",
+        speed_ratio=0.85,
+    )
+    pop = operating_point_from_curves(
+        pump.get("flow_vs_head") or [],
+        pump.get("system_curve") or [],
+        y_key="head_pa",
+        speed_ratio=0.45,
+    )
+    assert fop and pop
+    f_scaled = affinity_scale_curve(fan["flow_vs_pressure"], 0.85, "pressure_pa")
+    p_scaled = affinity_scale_curve(pump["flow_vs_head"], 0.45, "head_pa")
+    assert operating_point_residual(fop, f_scaled, fan["system_curve"], y_key="pressure_pa") < 0.01
+    assert operating_point_residual(pop, p_scaled, pump["system_curve"], y_key="head_pa") < 0.01

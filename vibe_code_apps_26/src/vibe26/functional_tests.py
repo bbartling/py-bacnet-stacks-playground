@@ -7,6 +7,36 @@ from typing import Any
 
 import numpy as np
 
+from .sizing import operating_point_from_curves
+
+
+def _fan_op_from_bundle(bundle: dict[str, Any], fan_cmd: float) -> dict[str, float]:
+    fan = (bundle.get("curves", {}).get("fans") or [{}])[0]
+    op = operating_point_from_curves(
+        fan.get("flow_vs_pressure") or [],
+        fan.get("system_curve") or [],
+        y_key="pressure_pa",
+        speed_ratio=fan_cmd,
+    )
+    if not op:
+        return {"supply_fan_command": fan_cmd}
+    op["supply_fan_command"] = fan_cmd
+    return op
+
+
+def _pump_op_from_bundle(bundle: dict[str, Any], pump_cmd: float) -> dict[str, float]:
+    pump = (bundle.get("curves", {}).get("pumps") or [{}])[0]
+    op = operating_point_from_curves(
+        pump.get("flow_vs_head") or [],
+        pump.get("system_curve") or [],
+        y_key="head_pa",
+        speed_ratio=pump_cmd,
+    )
+    if not op:
+        return {"pump_command": pump_cmd}
+    op["pump_command"] = pump_cmd
+    return op
+
 # VAV terminals modeled in E+ surrogate (36 logical; 5 zones in replay bundle).
 WRITABLE_VAV_ZONES: tuple[str, ...] = ("SPACE1-1", "SPACE2-1", "SPACE3-1", "SPACE4-1")
 NON_WRITABLE_VAV_ZONES: tuple[str, ...] = ("SPACE5-1",)
@@ -81,10 +111,7 @@ def run_ahu_recirc(bundle: dict[str, Any], *, hold_min: int = 20, settle_min: in
     passed = mix_err <= tol_mix_c and dat_err <= tol_dat_c
 
     fan_cmd = 0.38
-    design_flow = float(bundle.get("design_values", {}).get("ahu_supply_fan_design_m3s") or 2.48)
-    flow = design_flow * fan_cmd
-    sap_vals = _series_vals(bundle, "discharge_air_static_pressure") or [680.0]
-    sap_idx = min(24, max(0, minutes - 1), len(sap_vals) - 1)
+    pump_cmd = 0.42
 
     return PhaseEvidence(
         test_id="ahu.recirc",
@@ -98,16 +125,8 @@ def run_ahu_recirc(bundle: dict[str, Any], *, hold_min: int = 20, settle_min: in
             {"phase": "hold", "minutes": hold_min, "oa_damper_pct": 0},
             {"phase": "settle", "minutes": settle_min, "oa_damper_pct": 0},
         ],
-        fan_operating_point={
-            "flow_m3s": flow,
-            "pressure_pa": float(sap_vals[sap_idx]),
-            "supply_fan_command": fan_cmd,
-        },
-        pump_operating_point={
-            "flow_m3s": 0.0045,
-            "head_pa": 118000.0,
-            "pump_command": 0.42,
-        },
+        fan_operating_point=_fan_op_from_bundle(bundle, fan_cmd),
+        pump_operating_point=_pump_op_from_bundle(bundle, pump_cmd),
         hooks=[
             {
                 "hook_id": "recirc.oa_damper_closed",
@@ -177,13 +196,8 @@ def run_vav_max_cool(
     vav_ok = all(r["passed"] for r in vav_results if r.get("writable"))
     passed = sap_ok and fan_ok and vav_ok
 
-    design_flow = float(bundle.get("design_values", {}).get("ahu_supply_fan_design_m3s") or 2.48)
     fan_cmd = fan_cmds[-1]
-    flow = design_flow * fan_cmd
-    press = sap_series[-1]
-
-    fan = (bundle.get("curves", {}).get("fans") or [{}])[0]
-    fvp = fan.get("flow_vs_pressure") or []
+    pump_cmd = 0.88
 
     return PhaseEvidence(
         test_id="vav.max_cool",
@@ -193,17 +207,8 @@ def run_vav_max_cool(
             f"SAP setpoint {sap_sp:.0f}±{band_pa:.0f} Pa, fan<{headroom:.2f}, "
             f"writable VAVs at ≥{flow_ratio:.0%} peak ({len(skipped)} skipped)"
         ),
-        fan_operating_point={
-            "flow_m3s": flow,
-            "pressure_pa": press,
-            "supply_fan_command": fan_cmd,
-            "on_curve": bool(fvp),
-        },
-        pump_operating_point={
-            "flow_m3s": 0.011,
-            "head_pa": 125000.0,
-            "pump_command": 0.88,
-        },
+        fan_operating_point=_fan_op_from_bundle(bundle, fan_cmd),
+        pump_operating_point=_pump_op_from_bundle(bundle, pump_cmd),
         skipped=skipped,
         hooks=[
             {"hook_id": "max_cool.duct_static", "passed": sap_ok, "detail": f"SAP band @ {sap_sp:.0f} Pa"},

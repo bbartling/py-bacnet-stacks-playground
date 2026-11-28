@@ -211,34 +211,105 @@ def curve_is_falling_with_flow(curve: list[dict[str, float]], y_key: str) -> boo
     return ys[0] >= ys[-1] and (ys[0] - ys[-1]) > max(1.0, ys[0] * 0.05)
 
 
+def curve_y_at(flow_m3s: float, curve: list[dict[str, float]], y_key: str) -> float:
+    import numpy as np
+
+    ordered = sorted(curve, key=lambda p: p["flow_m3s"])
+    xs = [p["flow_m3s"] for p in ordered]
+    ys = [p[y_key] for p in ordered]
+    return float(np.interp(flow_m3s, xs, ys, left=ys[0], right=ys[-1]))
+
+
+def operating_point_residual(
+    operating_point: dict[str, float],
+    equipment: list[dict[str, float]],
+    system: list[dict[str, float]],
+    *,
+    y_key: str,
+) -> float:
+    """Relative |equipment - system| at Q_op (for tests)."""
+    q = float(operating_point["flow_m3s"])
+    y_eq = curve_y_at(q, equipment, y_key)
+    y_sy = curve_y_at(q, system, y_key)
+    ref = max(abs(y_sy), abs(y_eq), 1.0)
+    return abs(y_eq - y_sy) / ref
+
+
+def affinity_scale_curve(
+    curve: list[dict[str, float]],
+    speed_ratio: float,
+    y_key: str,
+) -> list[dict[str, float]]:
+    """VFD / pump speed: Q∝N, ΔP or head∝N²."""
+    n = max(0.15, min(1.05, float(speed_ratio)))
+    return [
+        {"flow_m3s": float(p["flow_m3s"] * n), y_key: float(p[y_key] * n * n)}
+        for p in curve
+    ]
+
+
 def intersect_curves(
     equipment: list[dict[str, float]],
     system: list[dict[str, float]],
     *,
     y_key: str,
+    samples: int = 256,
 ) -> dict[str, float] | None:
-    """Operating point where equipment and system ΔP/head meet (grid search + linear interp)."""
+    """Operating point where equipment and system ΔP/head meet on a dense flow grid."""
     import numpy as np
 
     if not equipment or not system:
         return None
     eq = sorted(equipment, key=lambda p: p["flow_m3s"])
     sy = sorted(system, key=lambda p: p["flow_m3s"])
+    q_lo = max(0.0, min(eq[0]["flow_m3s"], sy[0]["flow_m3s"]))
+    q_hi = max(eq[-1]["flow_m3s"], sy[-1]["flow_m3s"])
+    if q_hi <= q_lo:
+        q_hi = q_lo + 1e-6
+    qs = np.linspace(q_lo, q_hi, samples)
     eq_x = np.array([p["flow_m3s"] for p in eq])
     eq_y = np.array([p[y_key] for p in eq])
-    sy_y = np.interp(eq_x, [p["flow_m3s"] for p in sy], [p[y_key] for p in sy])
-    diff = eq_y - sy_y
+    sy_x = np.array([p["flow_m3s"] for p in sy])
+    sy_y = np.array([p[y_key] for p in sy])
+    eq_at = np.interp(qs, eq_x, eq_y, left=eq_y[0], right=eq_y[-1])
+    sy_at = np.interp(qs, sy_x, sy_y, left=sy_y[0], right=sy_y[-1])
+    diff = eq_at - sy_at
+    cross_q = None
+    cross_y = None
     for i in range(len(diff) - 1):
         if diff[i] == 0:
-            return {"flow_m3s": float(eq_x[i]), y_key: float(eq_y[i])}
+            cross_q, cross_y = float(qs[i]), float((eq_at[i] + sy_at[i]) / 2.0)
+            break
         if diff[i] * diff[i + 1] < 0:
             t = abs(diff[i]) / (abs(diff[i]) + abs(diff[i + 1]))
-            q = float(eq_x[i] + t * (eq_x[i + 1] - eq_x[i]))
-            y = float(np.interp(q, eq_x, eq_y))
-            return {"flow_m3s": q, y_key: y}
-    # Nearest crossing if numeric noise
-    j = int(np.argmin(np.abs(diff)))
-    return {"flow_m3s": float(eq_x[j]), y_key: float(eq_y[j])}
+            cross_q = float(qs[i] + t * (qs[i + 1] - qs[i]))
+            cross_y = float(
+                (
+                    np.interp(cross_q, eq_x, eq_y)
+                    + np.interp(cross_q, sy_x, sy_y)
+                )
+                / 2.0
+            )
+            break
+    if cross_q is None:
+        return None
+    return {"flow_m3s": cross_q, y_key: cross_y}
+
+
+def operating_point_from_curves(
+    equipment: list[dict[str, float]],
+    system: list[dict[str, float]],
+    *,
+    y_key: str,
+    speed_ratio: float = 1.0,
+) -> dict[str, float] | None:
+    """Affinity-scale equipment to speed_ratio, then intersect with system curve."""
+    scaled = affinity_scale_curve(equipment, speed_ratio, y_key) if speed_ratio < 0.999 else equipment
+    op = intersect_curves(scaled, system, y_key=y_key)
+    if not op:
+        return None
+    y = curve_y_at(op["flow_m3s"], scaled, y_key)
+    return {**op, y_key: y, "speed_ratio": float(speed_ratio)}
 
 
 def affinity_pump_curves(
@@ -260,6 +331,7 @@ def affinity_pump_curves(
         design_flow_m3s,
         design_head_pa,
         y_field="head_pa",
+        static_fraction=0.15,
         points=points,
     )
     return {
@@ -290,7 +362,7 @@ def affinity_fan_curves(
         design_flow_m3s,
         design_pressure_pa,
         y_field="pressure_pa",
-        static_fraction=0.42,
+        static_fraction=0.15,
         points=points,
     )
     return {

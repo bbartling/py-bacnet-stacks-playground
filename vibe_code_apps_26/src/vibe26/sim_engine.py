@@ -10,7 +10,7 @@ from typing import Any
 
 from .export_lab import load_lab_bundle
 from .role_keys import point_key, zone_legacy_key
-from .sizing import intersect_curves
+from .sizing import operating_point_from_curves
 
 DEFAULT_ZONE_MODULATORS: dict[str, dict[str, float]] = {
     "SPACE1-1": {"flow_scale": 1.22, "temp_bias_c": 0.38, "phase": 0.05},
@@ -154,37 +154,28 @@ class SimRuntime:
                 out[zone_legacy_key(zone)] = biased
 
     def _live_fan_operating_point(self, pts: dict[str, float], fan: dict[str, Any]) -> dict[str, float] | None:
-        flow = pts.get("discharge_air_volume_flow_rate")
-        press = pts.get("discharge_air_static_pressure_sensed")
-        if press is None:
-            press = pts.get("discharge_air_static_pressure")
-        if flow is not None and press is not None:
-            return {"flow_m3s": float(flow), "pressure_pa": float(press)}
-        op = intersect_curves(
+        speed = float(pts.get("supply_fan_command") or 0.85)
+        op = operating_point_from_curves(
             fan.get("flow_vs_pressure") or [],
             fan.get("system_curve") or [],
             y_key="pressure_pa",
+            speed_ratio=speed,
         )
-        return op  # type: ignore[return-value]
+        if op:
+            op["supply_fan_command"] = speed
+        return op
 
     def _live_pump_operating_point(self, pts: dict[str, float], pump: dict[str, Any]) -> dict[str, float] | None:
-        flow = pts.get("hw_loop_flow_m3s")
         cmd = float(pts.get("chilled_water_pump_command") or pts.get("pump_command") or 0.5)
-        if flow is not None:
-            design_head = float((pump.get("design") or {}).get("design_head_pa") or 128_000)
-            head = design_head * (cmd**2)
-            eq = pump.get("flow_vs_head") or []
-            if eq:
-                import numpy as np
-
-                xs = [p["flow_m3s"] for p in eq]
-                ys = [p["head_pa"] for p in eq]
-                head = float(np.interp(float(flow), xs, ys))
-            return {"flow_m3s": float(flow), "head_pa": head, "pump_command": cmd}
-        op = intersect_curves(pump.get("flow_vs_head") or [], pump.get("system_curve") or [], y_key="head_pa")
+        op = operating_point_from_curves(
+            pump.get("flow_vs_head") or [],
+            pump.get("system_curve") or [],
+            y_key="head_pa",
+            speed_ratio=cmd,
+        )
         if op:
             op["pump_command"] = cmd
-        return op  # type: ignore[return-value]
+        return op
 
     def _apply_faults(self, pts: dict[str, float]) -> dict[str, float]:
         p = dict(pts)

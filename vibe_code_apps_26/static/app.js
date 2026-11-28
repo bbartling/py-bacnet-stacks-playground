@@ -233,12 +233,16 @@
     ctx.stroke();
     ctx.fillStyle = "#94a3b8";
     ctx.font = "10px ui-sans-serif, system-ui";
-    ctx.fillText("Flow (m³/s)", x1 - 72, y0 + 14);
+    ctx.textAlign = "center";
+    ctx.fillText("Flow (m³/s)", x0 + (x1 - x0) / 2, y0 + 38);
+    ctx.textAlign = "left";
     ctx.save();
-    ctx.translate(12, (y1 + y0) / 2);
+    ctx.translate(16, (y1 + y0) / 2);
     ctx.rotate(-Math.PI / 2);
-    ctx.fillText(yLabel, -yLabel.length * 3, 0);
+    ctx.textAlign = "center";
+    ctx.fillText(yLabel, 0, 0);
     ctx.restore();
+    ctx.textAlign = "left";
     const xt = niceTicks(xmin, xmax, 5);
     xt.ticks.forEach((v) => {
       const x = sx(v);
@@ -248,7 +252,8 @@
       ctx.lineTo(x, y0 + 4);
       ctx.stroke();
       ctx.fillStyle = "#64748b";
-      ctx.fillText(v.toFixed(3), x - 12, y0 + 14);
+      ctx.textAlign = "center";
+      ctx.fillText(v.toFixed(3), x, y0 + 12);
     });
     const yt = niceTicks(ymin, ymax, 4);
     yt.ticks.forEach((v) => {
@@ -259,8 +264,10 @@
       ctx.lineTo(x0, y);
       ctx.stroke();
       ctx.fillStyle = "#64748b";
-      ctx.fillText(formatTickY(v, yKey), x0 - 46, y + 3);
+      ctx.textAlign = "right";
+      ctx.fillText(formatTickY(v, yKey), x0 - 6, y + 3);
     });
+    ctx.textAlign = "left";
   }
 
   function strokeCurve(ctx, scale, series, yKey, style) {
@@ -279,26 +286,22 @@
     ctx.setLineDash([]);
   }
 
-  function drawCurveLegend(ctx, w, pad, items) {
-    let x = pad.left;
-    const y = 12;
-    ctx.font = "10px ui-sans-serif, system-ui";
-    items.forEach((item) => {
-      ctx.strokeStyle = item.color;
-      ctx.lineWidth = 2;
-      ctx.setLineDash(item.dash || []);
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + 16, y);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = "#cbd5e1";
-      ctx.fillText(item.label, x + 20, y + 4);
-      x += ctx.measureText(item.label).width + 44;
-      if (x > w - 120) {
-        x = pad.left;
-      }
-    });
+  function setCurveLegend(el, items) {
+    if (!el) return;
+    el.innerHTML = items
+      .map(
+        (item) =>
+          `<span><i class="curve-swatch" style="background:${item.color};${item.dash ? "opacity:.7" : ""}"></i>${item.label}</span>`
+      )
+      .join("");
+  }
+
+  function affinityScaleCurve(curve, speed, yKey) {
+    const n = Math.max(0.15, Math.min(1.05, speed));
+    return curve.map((p) => ({
+      flow_m3s: p.flow_m3s * n,
+      [yKey]: p[yKey] * n * n,
+    }));
   }
 
   function drawFanCurve() {
@@ -309,31 +312,35 @@
     const pts = fan.flow_vs_pressure || [];
     const sys = fan.system_curve || [];
     const vfd = fan.vfd_speed_curves || [];
+    const speed = Number(state.fan_operating_point?.speed_ratio ?? state.fan_operating_point?.supply_fan_command ?? state.points?.supply_fan_command ?? 1);
+    const fanAtSpeed = affinityScaleCurve(pts, speed, "pressure_pa");
     const w = canvas.width;
     const h = canvas.height;
-    const pad = { left: 52, right: 16, top: 28, bottom: 36 };
+    const pad = { left: 56, right: 18, top: 10, bottom: 46 };
     ctx.clearRect(0, 0, w, h);
     const src = $("fan-curve-src");
     if (src) src.textContent = fan.provenance || fan.source || "EnergyPlus";
     if (!pts.length) return;
     const extra = vfd.flatMap((fam) => (fam.flow_vs_pressure || []).map((p) => p.pressure_pa));
-    const allX = pts.map((p) => p.flow_m3s).concat(sys.map((p) => p.flow_m3s));
-    const allY = pts.map((p) => p.pressure_pa).concat(sys.map((p) => p.pressure_pa), extra);
+    const allX = pts.map((p) => p.flow_m3s).concat(sys.map((p) => p.flow_m3s), fanAtSpeed.map((p) => p.flow_m3s));
+    const allY = pts.map((p) => p.pressure_pa).concat(sys.map((p) => p.pressure_pa), extra, fanAtSpeed.map((p) => p.pressure_pa));
     const scale = curveScale(w, h, allX, allY, pad);
     drawCurveAxes(ctx, w, h, pad, scale, "pressure_pa", "ΔP (Pa)");
     vfd.forEach((fam) => {
-      if ((fam.speed_ratio || 1) >= 0.99) return;
+      const sr = fam.speed_ratio || 1;
+      if (sr >= 0.99 || Math.abs(sr - speed) < 0.04) return;
       strokeCurve(ctx, scale, fam.flow_vs_pressure || [], "pressure_pa", {
-        color: "rgba(56, 189, 248, 0.35)",
+        color: "rgba(56, 189, 248, 0.28)",
         width: 1,
         dash: [2, 3],
       });
     });
     strokeCurve(ctx, scale, sys, "pressure_pa", { color: "#64748b", width: 1.5, dash: [5, 4] });
-    strokeCurve(ctx, scale, pts, "pressure_pa", { color: "#38bdf8", width: 2 });
+    strokeCurve(ctx, scale, pts, "pressure_pa", { color: "rgba(56, 189, 248, 0.35)", width: 1.25 });
+    strokeCurve(ctx, scale, fanAtSpeed, "pressure_pa", { color: "#38bdf8", width: 2.5 });
     const fop = state.fan_operating_point || {};
-    const flow = fop.flow_m3s ?? state.points?.discharge_air_volume_flow_rate;
-    const press = fop.pressure_pa ?? state.points?.discharge_air_static_pressure_sensed ?? state.points?.discharge_air_static_pressure;
+    const flow = fop.flow_m3s;
+    const press = fop.pressure_pa;
     if (flow != null && press != null) {
       ctx.fillStyle = "#fbbf24";
       ctx.beginPath();
@@ -343,13 +350,13 @@
       ctx.lineWidth = 1;
       ctx.stroke();
     }
-    const legend = [
-      { label: "Fan (100% speed)", color: "#38bdf8" },
-      { label: "System", color: "#64748b", dash: [5, 4] },
-    ];
-    if (vfd.length) legend.push({ label: "VFD 60–80%", color: "rgba(56,189,248,0.6)", dash: [2, 3] });
-    legend.push({ label: "Operating point", color: "#fbbf24" });
-    drawCurveLegend(ctx, w, pad, legend);
+    const pct = Math.round(speed * 100);
+    setCurveLegend($("fan-curve-legend"), [
+      { label: `Fan @ ${pct}% VFD`, color: "#38bdf8" },
+      { label: "Fan @ 100%", color: "rgba(56,189,248,0.5)" },
+      { label: "System", color: "#64748b", dash: 1 },
+      { label: "Operating point", color: "#fbbf24" },
+    ]);
   }
 
   function drawPumpCurve() {
@@ -359,21 +366,24 @@
     const pump = state.pump_curve || {};
     const pts = pump.flow_vs_head || [];
     const sys = pump.system_curve || [];
+    const speed = Number(state.pump_operating_point?.pump_command ?? state.points?.chilled_water_pump_command ?? state.points?.pump_command ?? 0.5);
+    const pumpAtSpeed = affinityScaleCurve(pts, speed, "head_pa");
     const w = canvas.width;
     const h = canvas.height;
-    const pad = { left: 52, right: 16, top: 28, bottom: 36 };
+    const pad = { left: 56, right: 18, top: 10, bottom: 46 };
     ctx.clearRect(0, 0, w, h);
     const src = $("pump-curve-src");
     if (src) src.textContent = pump.provenance || "EnergyPlus default (autosized placeholder)";
     if (!pts.length) return;
-    const allX = pts.map((p) => p.flow_m3s).concat(sys.map((p) => p.flow_m3s));
-    const allY = pts.map((p) => p.head_pa).concat(sys.map((p) => p.head_pa));
+    const allX = pts.map((p) => p.flow_m3s).concat(sys.map((p) => p.flow_m3s), pumpAtSpeed.map((p) => p.flow_m3s));
+    const allY = pts.map((p) => p.head_pa).concat(sys.map((p) => p.head_pa), pumpAtSpeed.map((p) => p.head_pa));
     const scale = curveScale(w, h, allX, allY, pad);
     drawCurveAxes(ctx, w, h, pad, scale, "head_pa", "Head (Pa / kPa)");
     strokeCurve(ctx, scale, sys, "head_pa", { color: "#64748b", width: 1.5, dash: [5, 4] });
-    strokeCurve(ctx, scale, pts, "head_pa", { color: "#f472b6", width: 2 });
+    strokeCurve(ctx, scale, pts, "head_pa", { color: "rgba(244, 114, 182, 0.4)", width: 1.25 });
+    strokeCurve(ctx, scale, pumpAtSpeed, "head_pa", { color: "#f472b6", width: 2.5 });
     const pop = state.pump_operating_point || {};
-    const flow = pop.flow_m3s ?? state.points?.hw_loop_flow_m3s;
+    const flow = pop.flow_m3s;
     const head = pop.head_pa;
     if (flow != null && head != null && head > 0) {
       ctx.fillStyle = "#fbbf24";
@@ -384,9 +394,11 @@
       ctx.lineWidth = 1;
       ctx.stroke();
     }
-    drawCurveLegend(ctx, w, pad, [
-      { label: "Pump", color: "#f472b6" },
-      { label: "System Hₛ+kQ²", color: "#64748b", dash: [5, 4] },
+    const pct = Math.round(speed * 100);
+    setCurveLegend($("pump-curve-legend"), [
+      { label: `Pump @ ${pct}% speed`, color: "#f472b6" },
+      { label: "Pump @ 100%", color: "rgba(244,114,182,0.5)" },
+      { label: "System Hₛ+kQ²", color: "#64748b", dash: 1 },
       { label: "Operating point", color: "#fbbf24" },
     ]);
   }

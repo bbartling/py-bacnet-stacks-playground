@@ -39,6 +39,17 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 sys
 .trend-title { margin: 0 0 2px; font-size: 12px; font-weight: 600; }
 .trend-legend { font-size: 10px; color: var(--muted); margin-bottom: 4px; }
 .curve-src { font-size: 10px; color: var(--muted); }
+.curve-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 10px;
+  color: var(--muted);
+  margin: 2px 0 4px;
+  line-height: 1.3;
+}
+.curve-legend span { white-space: nowrap; }
+.curve-swatch { display: inline-block; width: 14px; height: 2px; margin-right: 4px; vertical-align: middle; }
 .tree-root { max-height: 520px; overflow: auto; font-size: 12px; }
 .pid .eq-box.state-live { stroke: var(--teal); stroke-width: 1.5; }
 .pid .eq-box.state-cool { stroke: #38bdf8; }
