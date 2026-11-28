@@ -24,7 +24,7 @@ MISSIONS: list[dict[str, Any]] = [
 
 def _fan_op(sim: SimRuntime) -> dict[str, Any]:
     pts = sim.points_by_role()
-    flow = pts.get("ahu_supply_air_flow") or 0
+    flow = pts.get("discharge_air_volume_flow_rate") or 0
     design = 2.55
     passed = 0.3 <= flow / design <= 1.1
     return {
@@ -70,7 +70,8 @@ def run_missions(sim: SimRuntime) -> list[dict[str, Any]]:
             }
             key = m["rule"]
             if key == "economizer":
-                passed = sim._permissives().get("economizer", False) and (pts.get("ahu_outdoor_air_flow") or 0) > 0.2
+                damper = pts.get("outdoor_air_intake_damper_position") or 0
+                passed = sim._permissives().get("economizer", False) and damper > 10
                 row = {
                     "mission_id": m["id"],
                     "title": m["title"],

@@ -3,14 +3,16 @@
 @prefix ref: <https://brickschema.org/schema/Brick/ref#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix unit: <http://qudt.org/vocab/unit/> .
-@prefix ph: <https://project-haystack.org/def/ph/1.0#> .
-@prefix hs: <https://project-haystack.org/def/hs/3.0#> .
+@prefix ph: <https://project-haystack.org/def/ph/4.0.0#> .
+@prefix phIoT: <https://project-haystack.org/def/phIoT/4.0.0#> .
+@prefix phScience: <https://project-haystack.org/def/phScience/4.0.0#> .
 
 ex:Office_Generic a brick:Building ;
     rdfs:label "Generic Two-Story Office"@en ;
     brick:hasLocation ex:Campus_Anon ;
     ex:floorArea "92903"^^unit:SQFT ;
     ex:grossAreaM2 "9290.3"^^unit:M2 ;
+    ex:openfddRelease "5.0.22" ;
     brick:hasPart ex:Floor_1, ex:Floor_2 .
 
 ex:Campus_Anon a brick:Site ;
@@ -26,14 +28,11 @@ ex:Floor_2 a brick:Floor ;
 
 ex:AHU_Roof_1 a brick:RoofTop_AHU ;
     rdfs:label "RTU-VAV-01"@en ;
-    ph:equipRef "ex:AHU_Roof_1" ;
+    phIoT:siteRef ex:Campus_Anon ;
     brick:feeds ex:Floor_1, ex:Floor_2 ;
-    brick:hasPoint ex:P_AHU_SupplyFan_Speed,
-        ex:P_AHU_SupplyAirTemp,
-        ex:P_AHU_SupplyAirFlow,
-        ex:P_AHU_StaticPressure,
-        ex:P_AHU_OutdoorAirFlow,
-        ex:P_AHU_SupplyAirTempSp .
+    brick:hasPoint ex:P_DischAirTemp, ex:P_DischAirTempSp, ex:P_SupplyFanCmd,
+        ex:P_SupplyFanStat, ex:P_SupplyFlow, ex:P_DuctStatic, ex:P_OaDamper,
+        ex:P_MixedAirTemp, ex:P_ReturnAirTemp, ex:P_Oat .
 
 ex:Zone_F1_Perim_N a brick:HVAC_Zone ;
     rdfs:label "L1 Perimeter North"@en ;
@@ -43,9 +42,7 @@ ex:Zone_F1_Perim_N a brick:HVAC_Zone ;
 
 ex:VAV_F1_Perim_N a brick:VAV_Box ;
     brick:feeds ex:Zone_F1_Perim_N ;
-    brick:hasPoint ex:P_VAV_F1N_DischargeAirFlow,
-        ex:P_VAV_F1N_DischargeAirTemp,
-        ex:P_VAV_F1N_HeatingValve .
+    brick:hasPoint ex:P_ZoneT_F1N, ex:P_VavFlow_F1N, ex:P_VavDischT_F1N, ex:P_Reheat_F1N .
 
 ex:Zone_F1_Perim_E a brick:HVAC_Zone ;
     rdfs:label "L1 Perimeter East"@en ;
@@ -55,8 +52,7 @@ ex:Zone_F1_Perim_E a brick:HVAC_Zone ;
 
 ex:VAV_F1_Perim_E a brick:VAV_Box ;
     brick:feeds ex:Zone_F1_Perim_E ;
-    brick:hasPoint ex:P_VAV_F1E_DischargeAirFlow,
-        ex:P_VAV_F1E_DischargeAirTemp .
+    brick:hasPoint ex:P_ZoneT_F1E, ex:P_VavFlow_F1E, ex:P_VavDischT_F1E .
 
 ex:Zone_F1_Core a brick:HVAC_Zone ;
     rdfs:label "L1 Core"@en ;
@@ -66,8 +62,7 @@ ex:Zone_F1_Core a brick:HVAC_Zone ;
 
 ex:VAV_F1_Core a brick:VAV_Box ;
     brick:feeds ex:Zone_F1_Core ;
-    brick:hasPoint ex:P_VAV_F1C_DischargeAirFlow,
-        ex:P_VAV_F1C_ZoneAirTemp .
+    brick:hasPoint ex:P_ZoneT_F1C, ex:P_VavFlow_F1C .
 
 ex:Zone_F2_Perim_N a brick:HVAC_Zone ;
     rdfs:label "L2 Perimeter North"@en ;
@@ -77,8 +72,7 @@ ex:Zone_F2_Perim_N a brick:HVAC_Zone ;
 
 ex:VAV_F2_Perim_N a brick:VAV_Box ;
     brick:feeds ex:Zone_F2_Perim_N ;
-    brick:hasPoint ex:P_VAV_F2N_DischargeAirFlow,
-        ex:P_VAV_F2N_ZoneAirTemp .
+    brick:hasPoint ex:P_ZoneT_F2N, ex:P_VavFlow_F2N .
 
 ex:Zone_F2_Perim_E a brick:HVAC_Zone ;
     rdfs:label "L2 Perimeter East"@en ;
@@ -90,76 +84,90 @@ ex:Zone_F2_Core a brick:HVAC_Zone ;
     brick:isFedBy ex:AHU_Roof_1 ;
     ex:energyplusZone "SPACE5-1" .
 
-ex:P_AHU_SupplyFan_Speed a brick:Fan_Speed_Sensor ;
-    rdfs:label "AHU supply fan speed"@en ;
-    ref:hasUnit unit:PERCENT ;
-    ex:role "ahu_supply_fan_speed" ;
-    ex:energyplusKey "SUPPLY FAN 1" ;
-    ex:energyplusVariable "Fan Air Mass Flow Rate" .
-
-ex:P_AHU_SupplyAirTemp a brick:Supply_Air_Temperature_Sensor ;
-    rdfs:label "AHU discharge air temperature"@en ;
+ex:P_DischAirTemp a brick:Supply_Air_Temperature_Sensor ;
+    rdfs:label "Discharge air temperature"@en ;
     ref:hasUnit unit:DEG_C ;
-    ex:role "ahu_discharge_air_temp" ;
-    ex:energyplusKey "VAV Sys 1 Outlet Node" ;
+    ex:ofddRole "discharge_air_temperature" ;
+    ex:energyplusKey "AHU-1 PACKAGEDVAV SUPPLY FAN OUTLET" ;
     ex:energyplusVariable "System Node Temperature" .
 
-ex:P_AHU_SupplyAirFlow a brick:Supply_Air_Flow_Sensor ;
-    ref:hasUnit unit:M3-PER-SEC ;
-    ex:role "ahu_supply_air_flow" ;
-    ex:energyplusKey "VAV Sys 1" ;
-    ex:energyplusVariable "Air System Main Supply Duct Volume Flow Rate" .
-
-ex:P_AHU_StaticPressure a brick:Supply_Air_Static_Pressure_Sensor ;
-    ref:hasUnit unit:PA ;
-    ex:role "ahu_static_pressure" ;
-    ex:energyplusKey "VAV Sys 1 Outlet Node" ;
-    ex:energyplusVariable "System Node Pressure" .
-
-ex:P_AHU_OutdoorAirFlow a brick:Outside_Air_Flow_Sensor ;
-    ref:hasUnit unit:M3-PER-SEC ;
-    ex:role "ahu_outdoor_air_flow" .
-
-ex:P_AHU_SupplyAirTempSp a brick:Supply_Air_Temperature_Setpoint ;
+ex:P_DischAirTempSp a brick:Supply_Air_Temperature_Setpoint ;
     ref:hasUnit unit:DEG_C ;
-    ex:role "ahu_discharge_air_temp_sp" ;
+    ex:ofddRole "discharge_air_temperature_setpoint" ;
     ex:designValue "12.8"^^unit:DEG_C .
 
-ex:P_VAV_F1N_DischargeAirFlow a brick:Discharge_Air_Flow_Sensor ;
+ex:P_MixedAirTemp a brick:Mixed_Air_Temperature_Sensor ;
+    ref:hasUnit unit:DEG_C ;
+    ex:ofddRole "mixed_air_temperature" .
+
+ex:P_ReturnAirTemp a brick:Return_Air_Temperature_Sensor ;
+    ref:hasUnit unit:DEG_C ;
+    ex:ofddRole "return_air_temperature" .
+
+ex:P_Oat a brick:Outside_Air_Temperature_Sensor ;
+    ref:hasUnit unit:DEG_C ;
+    ex:ofddRole "outdoor_air_intake_temperature" .
+
+ex:P_SupplyFanCmd a brick:Fan_Speed_Command ;
+    ex:ofddRole "supply_fan_command" .
+
+ex:P_SupplyFanStat a brick:Fan_Status_Sensor ;
+    ex:ofddRole "supply_fan_operating_status" .
+
+ex:P_SupplyFlow a brick:Supply_Air_Flow_Sensor ;
     ref:hasUnit unit:M3-PER-SEC ;
-    ex:role "vav_discharge_air_flow" ;
+    ex:ofddRole "discharge_air_volume_flow_rate" .
+
+ex:P_DuctStatic a brick:Supply_Air_Static_Pressure_Sensor ;
+    ref:hasUnit unit:PA ;
+    ex:ofddRole "discharge_air_static_pressure" .
+
+ex:P_OaDamper a brick:Outside_Air_Damper_Position_Command ;
+    ex:ofddRole "outdoor_air_intake_damper_position" .
+
+ex:P_ZoneT_F1N a brick:Zone_Air_Temperature_Sensor ;
+    ref:hasUnit unit:DEG_C ;
+    ex:ofddRole "zone_air_temperature" ;
     ex:energyplusZone "SPACE1-1" .
 
-ex:P_VAV_F1N_DischargeAirTemp a brick:Discharge_Air_Temperature_Sensor ;
-    ref:hasUnit unit:DEG_C ;
-    ex:role "vav_discharge_air_temp" ;
+ex:P_VavFlow_F1N a brick:Discharge_Air_Flow_Sensor ;
+    ref:hasUnit unit:M3-PER-SEC ;
+    ex:ofddRole "discharge_air_volume_flow_rate" ;
     ex:energyplusZone "SPACE1-1" .
 
-ex:P_VAV_F1N_HeatingValve a brick:Heating_Valve_Position_Sensor ;
-    ref:hasUnit unit:PERCENT ;
-    ex:role "vav_reheat_valve" .
-
-ex:P_VAV_F1E_DischargeAirFlow a brick:Discharge_Air_Flow_Sensor ;
-    ex:role "vav_discharge_air_flow" ;
-    ex:energyplusZone "SPACE2-1" .
-
-ex:P_VAV_F1E_DischargeAirTemp a brick:Discharge_Air_Temperature_Sensor ;
-    ex:role "vav_discharge_air_temp" ;
-    ex:energyplusZone "SPACE2-1" .
-
-ex:P_VAV_F1C_DischargeAirFlow a brick:Discharge_Air_Flow_Sensor ;
-    ex:role "vav_discharge_air_flow" ;
-    ex:energyplusZone "SPACE3-1" .
-
-ex:P_VAV_F1C_ZoneAirTemp a brick:Zone_Air_Temperature_Sensor ;
+ex:P_VavDischT_F1N a brick:Discharge_Air_Temperature_Sensor ;
     ref:hasUnit unit:DEG_C ;
-    ex:role "zone_air_temp" ;
+    ex:ofddRole "terminal_unit_discharge_air_temperature" ;
+    ex:energyplusZone "SPACE1-1" .
+
+ex:P_Reheat_F1N a brick:Heating_Valve_Position_Command ;
+    ex:ofddRole "terminal_unit_heating_valve_position_command" ;
+    ex:energyplusZone "SPACE1-1" .
+
+ex:P_ZoneT_F1E a brick:Zone_Air_Temperature_Sensor ;
+    ex:ofddRole "zone_air_temperature" ;
+    ex:energyplusZone "SPACE2-1" .
+
+ex:P_VavFlow_F1E a brick:Discharge_Air_Flow_Sensor ;
+    ex:ofddRole "discharge_air_volume_flow_rate" ;
+    ex:energyplusZone "SPACE2-1" .
+
+ex:P_VavDischT_F1E a brick:Discharge_Air_Temperature_Sensor ;
+    ex:ofddRole "terminal_unit_discharge_air_temperature" ;
+    ex:energyplusZone "SPACE2-1" .
+
+ex:P_ZoneT_F1C a brick:Zone_Air_Temperature_Sensor ;
+    ex:ofddRole "zone_air_temperature" ;
     ex:energyplusZone "SPACE3-1" .
 
-ex:P_VAV_F2N_DischargeAirFlow a brick:Discharge_Air_Flow_Sensor ;
-    ex:role "vav_discharge_air_flow" ;
+ex:P_VavFlow_F1C a brick:Discharge_Air_Flow_Sensor ;
+    ex:ofddRole "discharge_air_volume_flow_rate" ;
+    ex:energyplusZone "SPACE3-1" .
+
+ex:P_ZoneT_F2N a brick:Zone_Air_Temperature_Sensor ;
+    ex:ofddRole "zone_air_temperature" ;
     ex:energyplusZone "SPACE4-1" .
 
-ex:P_VAV_F2N_ZoneAirTemp a brick:Zone_Air_Temperature_Sensor ;
-    ex:role "zone_air_temp" ;
+ex:P_VavFlow_F2N a brick:Discharge_Air_Flow_Sensor ;
+    ex:ofddRole "discharge_air_volume_flow_rate" ;
     ex:energyplusZone "SPACE4-1" .

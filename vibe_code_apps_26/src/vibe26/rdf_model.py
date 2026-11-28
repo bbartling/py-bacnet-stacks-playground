@@ -13,6 +13,7 @@ from rdflib.namespace import RDF, RDFS
 
 BRICK = Namespace("https://brickschema.org/schema/Brick#")
 EX = Namespace("https://example.lab/vibe26/generic-office#")
+OFDD_ROLE = URIRef(str(EX) + "ofddRole")
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RDF = PACKAGE_ROOT / "assets" / "office_generic_sample.ttl"
@@ -150,7 +151,9 @@ def load_rdf(path: Path | None = None) -> RdfModel:
         if uri in points:
             continue
         pt_label = next((str(lbl) for _s, _p, lbl in g.triples((s, RDFS.label, None))), _local_name(uri))
-        role = next((str(r) for _s, _p, r in g.triples((s, EX.role, None))), "")
+        role = next((str(r) for _s, _p, r in g.triples((s, OFDD_ROLE, None))), "")
+        if not role:
+            role = next((str(r) for _s, _p, r in g.triples((s, EX.role, None))), "")
         ep_key = next((str(r) for _s, _p, r in g.triples((s, EX.energyplusKey, None))), "")
         ep_var = next((str(r) for _s, _p, r in g.triples((s, EX.energyplusVariable, None))), "")
         ep_zone = next((str(r) for _s, _p, r in g.triples((s, EX.energyplusZone, None))), "")

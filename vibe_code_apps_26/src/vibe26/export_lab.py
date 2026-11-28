@@ -10,24 +10,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from .openfdd_roles import ROLE_UNITS_SI
 from .rdf_model import PACKAGE_ROOT, RdfModel, load_rdf
 from .sizing import affinity_fan_curves, fan_design_from_inventory, parse_sizing_inventory
+from .timeseries_minute import minute_timestamps
 
 DEFAULT_EPW = PACKAGE_ROOT / "assets" / "weather" / "generic_tmy_slice.epw"
-
-ROLE_UNITS_SI = {
-    "ahu_supply_fan_speed": "1",
-    "ahu_discharge_air_temp": "°C",
-    "ahu_supply_air_flow": "m³/s",
-    "ahu_static_pressure": "Pa",
-    "ahu_outdoor_air_flow": "m³/s",
-    "ahu_discharge_air_temp_sp": "°C",
-    "vav_discharge_air_flow": "m³/s",
-    "vav_discharge_air_temp": "°C",
-    "vav_reheat_valve": "%",
-    "zone_air_temp": "°C",
-}
-
 
 def _read_eplus_csv(run_dir: Path) -> pd.DataFrame | None:
     csv_path = run_dir / "eplusout.csv"
@@ -110,50 +98,53 @@ def extract_timeseries(run_dir: Path | None, model: RdfModel, *, hours: int = 16
             start = datetime(2026, 1, 14, 0, 0, 0)
             stamps = [(start + timedelta(hours=i)).isoformat(timespec="minutes") for i in range(len(series_list[0]["values"]))]
             return {"interval_minutes": interval_min, "timestamps": stamps, "series": series_list}
-    return synthetic_week(model, hours=hours)
+    return synthetic_day_minute(model, minutes=hours * 60 if hours <= 24 else hours)
 
 
-def synthetic_week(model: RdfModel, *, hours: int = 168) -> dict[str, Any]:
-    """Deterministic fixture-friendly week (no EnergyPlus required)."""
-    t = np.arange(hours)
-    oa = 5.0 + 8.0 * np.sin(2 * np.pi * (t - 14) / 24)
+def synthetic_day_minute(model: RdfModel, *, minutes: int = 1440) -> dict[str, Any]:
+    """Deterministic one-day fixture at 1-minute resolution (CI-friendly)."""
+    t = np.arange(minutes)
+    oa = 5.0 + 8.0 * np.sin(2 * np.pi * (t - 14 * 60) / (24 * 60))
     dat_sp = 12.8
-    dat = dat_sp + 0.35 * np.sin(2 * np.pi * t / 6)
-    sap = 800.0 + 120.0 * np.sin(2 * np.pi * (t - 8) / 24)
-    flow = 2.4 + 0.35 * np.sin(2 * np.pi * (t - 10) / 24)
-    stamps = [(datetime(2026, 1, 14) + timedelta(hours=i)).isoformat(timespec="minutes") for i in range(hours)]
+    dat = dat_sp + 0.35 * np.sin(2 * np.pi * t / (6 * 60))
+    sap = 800.0 + 120.0 * np.sin(2 * np.pi * (t - 8 * 60) / (24 * 60))
+    flow = 2.4 + 0.35 * np.sin(2 * np.pi * (t - 10 * 60) / (24 * 60))
+    stamps = minute_timestamps(datetime(2026, 1, 14, 0, 0), count=minutes, interval_minutes=1)
 
     mat = 0.35 * oa + 0.65 * (oa + 11.0)
+    fan_cmd = (flow / 2.8).tolist()
     by_role: dict[str, list[float]] = {
-        "ahu_discharge_air_temp": dat.tolist(),
-        "ahu_discharge_air_temp_sp": [dat_sp] * hours,
-        "ahu_static_pressure": sap.tolist(),
-        "ahu_supply_air_flow": flow.tolist(),
-        "ahu_supply_fan_speed": (flow / 2.8 * 100.0).tolist(),
-        "ahu_outdoor_air_flow": (flow * 0.22).tolist(),
-        "mixed_air_temp": mat.tolist(),
-        "return_air_temp": (oa + 11.0).tolist(),
+        "discharge_air_temperature": dat.tolist(),
+        "discharge_air_temperature_setpoint": [dat_sp] * minutes,
+        "discharge_air_static_pressure": sap.tolist(),
+        "discharge_air_volume_flow_rate": flow.tolist(),
+        "supply_fan_command": fan_cmd,
+        "supply_fan_operating_status": [1.0 if f > 0.05 else 0.0 for f in fan_cmd],
+        "outdoor_air_intake_damper_position": (np.clip(flow / 2.8 * 22.0, 0, 100)).tolist(),
+        "mixed_air_temperature": mat.tolist(),
+        "return_air_temperature": (oa + 11.0).tolist(),
+        "outdoor_air_intake_temperature": oa.tolist(),
     }
 
     zones = ["SPACE1-1", "SPACE2-1", "SPACE3-1", "SPACE4-1", "SPACE5-1"]
     for i, zn in enumerate(zones):
-        offset = 21.5 + 0.4 * np.sin(2 * np.pi * (t + i * 3) / 24)
+        offset = 21.5 + 0.4 * np.sin(2 * np.pi * (t + i * 3 * 60) / (24 * 60))
         by_role[f"zone:{zn}"] = offset.tolist()
-        by_role[f"vav_flow:{zn}"] = (0.35 + 0.08 * np.sin(2 * np.pi * (t + i) / 24)).tolist()
+        by_role[f"vav_flow:{zn}"] = (0.35 + 0.08 * np.sin(2 * np.pi * (t + i * 60) / (24 * 60))).tolist()
 
     series: list[dict[str, Any]] = []
     for uri, pt in model.points.items():
         values = None
-        if pt.role in by_role:
-            values = by_role[pt.role]
-        elif pt.role == "vav_discharge_air_flow" and pt.energyplus_zone:
-            values = by_role.get(f"vav_flow:{pt.energyplus_zone}")
-        elif pt.role == "zone_air_temp" and pt.energyplus_zone:
+        if pt.energyplus_zone and pt.role == "zone_air_temperature":
             values = by_role.get(f"zone:{pt.energyplus_zone}")
-        elif pt.role == "vav_discharge_air_temp":
+        elif pt.energyplus_zone and pt.role == "discharge_air_volume_flow_rate":
+            values = by_role.get(f"vav_flow:{pt.energyplus_zone}")
+        elif pt.role in by_role and not pt.energyplus_zone:
+            values = by_role[pt.role]
+        elif pt.role == "terminal_unit_discharge_air_temperature" and pt.energyplus_zone:
             values = (np.array(dat) - 1.5).tolist()
-        elif pt.role == "vav_reheat_valve":
-            values = (20.0 + 30.0 * np.sin(2 * np.pi * (t - 6) / 24)).tolist()
+        elif pt.role == "terminal_unit_heating_valve_position_command":
+            values = (20.0 + 30.0 * np.sin(2 * np.pi * (t - 6 * 60) / (24 * 60))).tolist()
         if values is None:
             continue
         series.append(
@@ -162,19 +153,11 @@ def synthetic_week(model: RdfModel, *, hours: int = 168) -> dict[str, Any]:
                 "role": pt.role,
                 "label": pt.label,
                 "unit_si": ROLE_UNITS_SI.get(pt.role, ""),
-                "values": values[:hours],
+                "energyplus_zone": pt.energyplus_zone or None,
+                "values": values[:minutes],
             }
         )
-    series.append(
-        {
-            "rdf_point_uri": "ex:ambient",
-            "role": "outdoor_air_temp",
-            "label": "Outdoor air",
-            "unit_si": "°C",
-            "values": oa.tolist()[:hours],
-        }
-    )
-    return {"interval_minutes": 60, "timestamps": stamps, "series": series}
+    return {"interval_minutes": 1, "resolution": "minute", "timestamps": stamps, "series": series}
 
 
 def build_lab_bundle(
@@ -201,6 +184,7 @@ def build_lab_bundle(
     return {
         "version": "1",
         "claim": "CONCEPTUAL_VAV_PROTOTYPE_V1",
+        "openfdd": {"release": "5.0.22", "roles_ref": "bbartling/open-fdd@release/5.0.22"},
         "building": {
             "label": model.building_label,
             "floor_area_m2": model.floor_area_m2,

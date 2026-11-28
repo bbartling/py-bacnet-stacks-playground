@@ -31,8 +31,8 @@ def _series_by_role_prefix(bundle: dict[str, Any], prefix: str) -> list[list[flo
 
 
 def rule_ahu_dat_deviation(bundle: dict[str, Any], *, tol_c: float = 2.0) -> RuleResult:
-    dat = _series_by_role(bundle, "ahu_discharge_air_temp")
-    sp = _series_by_role(bundle, "ahu_discharge_air_temp_sp")
+    dat = _series_by_role(bundle, "discharge_air_temperature")
+    sp = _series_by_role(bundle, "discharge_air_temperature_setpoint")
     if not dat or not sp:
         return RuleResult("FDD-AHU-DAT", "AHU DAT tracking", False, "Missing DAT series", {})
     sp_val = sp[0]
@@ -48,7 +48,7 @@ def rule_ahu_dat_deviation(bundle: dict[str, Any], *, tol_c: float = 2.0) -> Rul
 
 
 def rule_static_pressure_tracking(bundle: dict[str, Any], *, band_pa: float = 200.0) -> RuleResult:
-    sap = _series_by_role(bundle, "ahu_static_pressure")
+    sap = _series_by_role(bundle, "discharge_air_static_pressure")
     if not sap:
         return RuleResult("FDD-AHU-SAP", "Static pressure tracking", False, "Missing static pressure series", {})
     p95 = sorted(sap)[int(0.95 * (len(sap) - 1))]
@@ -66,7 +66,11 @@ def rule_static_pressure_tracking(bundle: dict[str, Any], *, band_pa: float = 20
 
 def rule_vav_airflow_tracking(bundle: dict[str, Any], *, min_ratio: float = 0.15) -> RuleResult:
     flows = _series_by_role_prefix(bundle, "vav")
-    flows = [s for s in bundle.get("timeseries", {}).get("series", []) if s.get("role") == "vav_discharge_air_flow"]
+    flows = [
+        s
+        for s in bundle.get("timeseries", {}).get("series", [])
+        if s.get("role") == "discharge_air_volume_flow_rate" and s.get("energyplus_zone")
+    ]
     if not flows:
         return RuleResult("FDD-VAV-FLOW", "VAV airflow tracking", False, "Missing VAV flow series", {})
     worst = 0.0
@@ -88,12 +92,17 @@ def rule_vav_airflow_tracking(bundle: dict[str, Any], *, min_ratio: float = 0.15
 
 def rule_simultaneous_heat_cool(bundle: dict[str, Any], *, kw_threshold: float = 50.0) -> RuleResult:
     # Fixture: infer from reheat valve + DAT below setpoint while cooling coils active (proxy)
-    reheat = _series_by_role(bundle, "vav_reheat_valve")
-    dat = _series_by_role(bundle, "ahu_discharge_air_temp")
-    sp = _series_by_role(bundle, "ahu_discharge_air_temp_sp")
-    if not reheat or not dat:
+    reheat = [
+        s
+        for s in bundle.get("timeseries", {}).get("series", [])
+        if s.get("role") == "terminal_unit_heating_valve_position_command"
+    ]
+    reheat_vals = list(reheat[0].get("values") or []) if reheat else []
+    dat = _series_by_role(bundle, "discharge_air_temperature")
+    sp = _series_by_role(bundle, "discharge_air_temperature_setpoint")
+    if not reheat_vals or not dat:
         return RuleResult("FDD-SIM-HC", "Simultaneous heat/cool", True, "No reheat signal — skipped", {"skipped": True})
-    violations = sum(1 for i, rh in enumerate(reheat) if rh > 25 and dat[i] < (sp[0] - 0.5))
+    violations = sum(1 for i, rh in enumerate(reheat_vals) if rh > 25 and dat[i] < (sp[0] - 0.5))
     passed = violations == 0
     return RuleResult(
         "FDD-SIM-HC",
@@ -105,7 +114,7 @@ def rule_simultaneous_heat_cool(bundle: dict[str, Any], *, kw_threshold: float =
 
 
 def rule_zone_temp_band(bundle: dict[str, Any], *, lo: float = 21.1, hi: float = 23.9) -> RuleResult:
-    zones = [s for s in bundle.get("timeseries", {}).get("series", []) if s.get("role") == "zone_air_temp"]
+    zones = [s for s in bundle.get("timeseries", {}).get("series", []) if s.get("role") == "zone_air_temperature"]
     if not zones:
         return RuleResult("FDD-ZONE-T", "Zone temperature band", False, "Missing zone temperature series", {})
     oob = 0

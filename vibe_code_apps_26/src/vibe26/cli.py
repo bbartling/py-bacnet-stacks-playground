@@ -23,6 +23,18 @@ def _cmd_lab_run(args: argparse.Namespace) -> int:
 
 def _cmd_fixture(args: argparse.Namespace) -> int:
     dest = Path(args.out)
+    if args.from_alfalfa_run:
+        from .alfalfa_import import write_alfalfa_fixture
+
+        bundle = write_alfalfa_fixture(
+            Path(args.from_alfalfa_run),
+            dest,
+            rdf_path=Path(args.rdf) if args.rdf else None,
+            fixture_minutes=int(args.fixture_minutes),
+            fixture_day=int(args.fixture_day),
+        )
+        print(f"Wrote {dest} (alfalfa E+ replay, {len(bundle.get('timeseries', {}).get('series', []))} series)")
+        return 0
     bundle = build_lab_bundle(None)
     write_lab_bundle(bundle, dest)
     print(f"Wrote {dest}")
@@ -57,6 +69,14 @@ def main(argv: list[str] | None = None) -> int:
 
     fix_p = lab_sub.add_parser("fixture", help="Write committed-style lab_bundle.json")
     fix_p.add_argument("--out", default="fixtures/lab_bundle.json")
+    fix_p.add_argument(
+        "--from-alfalfa-run",
+        default="",
+        help="EnergyPlus run dir with eplusout.csv (alfalfa generic office PR #16)",
+    )
+    fix_p.add_argument("--rdf", default="", help="RDF turtle override")
+    fix_p.add_argument("--fixture-minutes", type=int, default=1440, help="Replay length (default 1 day @ 1 min)")
+    fix_p.add_argument("--fixture-day", type=int, default=6, help="Calendar day of annual sim for fixture slice")
     fix_p.set_defaults(func=_cmd_fixture)
 
     serve_p = sub.add_parser("serve", help="Web dashboard")

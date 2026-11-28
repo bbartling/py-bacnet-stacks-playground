@@ -57,16 +57,40 @@ button:hover, button.active { border-color: var(--accent); color: var(--accent);
 .fault-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 320px; overflow: auto; }
 .fault-btn { text-align: left; font-size: 12px; }
 .fault-btn.on { border-color: var(--bad); color: var(--bad); }
+.alarm-banner { background: #450a0a; color: #fecaca; padding: 8px 14px; font-size: 12px; border-bottom: 1px solid #7f1d1d; }
+.alarm-banner.hidden { display: none; }
 .pid { width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; }
-.duct-flow { stroke-dasharray: 10 8; animation: flow 1.2s linear infinite; }
-@keyframes flow { to { stroke-dashoffset: -36; } }
+.pid .lbl { fill: var(--muted); font-size: 10px; }
+.pid .live-val { fill: var(--teal); font-family: var(--mono); font-size: 11px; }
+.pid .live-val.fan { fill: var(--amber); }
+.pid .live-val.bad { fill: var(--bad); }
+.pid .eq-box { fill: #121820; stroke: var(--line); }
+.pid .eq-box.alarm { stroke: var(--bad); filter: url(#glow-good); }
+.pid .fan-disc { fill: #0f1520; stroke: var(--accent); stroke-width: 2; }
+.pid .fan-disc.trip { stroke: var(--bad); }
+.pid .pipe { fill: none; stroke-width: 6; stroke-linecap: round; }
+.pid .pipe.oa { stroke: #60a5fa; }
+.pid .pipe.sup { stroke: #38bdf8; }
+.pid .pipe.ret { stroke: #fb923c; stroke-width: 5; }
+.pid .flow-line { fill: none; stroke: #e2e8f0; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 3 14; animation: dash-flow 1s linear infinite; }
+.pid .flow-line.slow { animation-duration: 2.2s; opacity: 0.35; }
+.pid .flow-line.stop { animation: none; opacity: 0.15; }
+.pid .fan-rotor { transform-origin: 560px 205px; animation: fan-spin 2.4s linear infinite; }
+html[data-reduced-motion="true"] .pid .flow-line,
+html[data-reduced-motion="true"] .pid .fan-rotor { animation: none !important; }
+@keyframes dash-flow { to { stroke-dashoffset: -34; } }
+@keyframes fan-spin { to { transform: rotate(360deg); } }
 .hotspot { cursor: pointer; }
-.hotspot:hover rect { stroke: var(--accent); }
+.hotspot:hover .eq-box, .hotspot:hover .fan-disc { stroke: var(--accent); }
 .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 canvas.trend { width: 100%; height: 120px; background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; }
 .vav-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.vav-tile { border: 1px solid var(--line); border-radius: 4px; padding: 6px; font-size: 11px; }
+.vav-tile { border: 1px solid var(--line); border-radius: 4px; padding: 6px; font-size: 11px; position: relative; }
 .vav-tile .val { font-family: var(--mono); color: var(--teal); font-size: 14px; }
+.vav-tile.warn { border-color: var(--warn); }
+.vav-tile.bad { border-color: var(--bad); }
+.vav-bar { height: 4px; background: #1e293b; border-radius: 2px; margin-top: 4px; overflow: hidden; }
+.vav-bar > i { display: block; height: 100%; background: var(--teal); width: 0%; transition: width 0.4s ease; }
 .mission-row, .check-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
 .console { max-height: 180px; overflow: auto; font-family: var(--mono); font-size: 11px; background: #000; color: #9fe870; padding: 8px; border-radius: 4px; }
 .hidden { display: none !important; }

@@ -66,24 +66,57 @@
     });
   }
 
+  function renderAlarmBanner() {
+    const active = (state.alarms || []).filter((a) => a.active);
+    const el = $("alarm-banner");
+    if (!el) return;
+    if (!active.length) {
+      el.classList.add("hidden");
+      el.textContent = "";
+      return;
+    }
+    el.classList.remove("hidden");
+    el.textContent = "ALARM · " + active.map((a) => `${a.id} ${a.title}`).join(" · ");
+  }
+
   function renderPid(pts) {
     $("sim-clock").textContent = state.clock || "—";
-    $("pid-OA").textContent = fmtTemp(pts.outdoor_air_temp);
-    $("pid-MAT").textContent = fmtTemp(pts.mixed_air_temp);
-    $("pid-FAN").textContent = ((pts.ahu_supply_fan_speed || 0).toFixed(0)) + "%";
-    $("pid-DAT").textContent = "DAT " + fmtTemp(pts.ahu_discharge_air_temp);
-    $("pid-SAP").textContent = "SAP " + fmtPress(pts.ahu_static_pressure_sensed ?? pts.ahu_static_pressure);
+    $("pid-OA").textContent = fmtTemp(pts.outdoor_air_intake_temperature);
+    $("pid-MAT").textContent = fmtTemp(pts.mixed_air_temperature);
+    const fanPct = (pts.supply_fan_command||0)*100 || 0;
+    $("pid-FAN").textContent = fanPct.toFixed(0) + "%";
+    $("pid-DAT").textContent = "DAT " + fmtTemp(pts.discharge_air_temperature);
+    $("pid-SAP").textContent = "SAP " + fmtPress(pts.discharge_air_static_pressure_sensed ?? pts.discharge_air_static_pressure);
     $("timeline-bar").textContent = Object.entries(state.permissives || {})
       .map(([k, v]) => `${k}: ${v ? "GO" : "HOLD"}`)
       .join(" · ");
 
-    history.dat.push(pts.ahu_discharge_air_temp || 0);
-    history.sap.push(pts.ahu_static_pressure || 0);
-    history.flow.push(pts.ahu_supply_air_flow || 0);
-    history.zone.push(pts.zone_air_temp || 22);
+    const faults = state.faults_active || [];
+    const fanTrip = faults.includes("fan_vfd_fault") || faults.includes("return_fan_trip");
+    const datBad = faults.includes("failed_dat_sensor") || faults.includes("leaking_cooling_valve");
+    const fanDisc = document.querySelector(".fan-disc");
+    const datTag = $("pid-DAT");
+    if (fanDisc) fanDisc.classList.toggle("trip", fanTrip);
+    if (datTag) datTag.classList.toggle("bad", datBad);
+    document.querySelectorAll(".flow-line").forEach((ln) => {
+      const slow = fanPct < 35;
+      const stop = fanTrip || fanPct < 5;
+      ln.classList.toggle("slow", slow && !stop);
+      ln.classList.toggle("stop", stop);
+      const dur = Math.max(0.35, 2.5 - fanPct / 60);
+      ln.style.animationDuration = dur + "s";
+    });
+    const rotor = $("fan-rotor");
+    if (rotor) rotor.style.animationDuration = Math.max(0.5, 3.2 - fanPct / 40) + "s";
+
+    history.dat.push(pts.discharge_air_temperature || 0);
+    history.sap.push(pts.discharge_air_static_pressure || 0);
+    history.flow.push(pts.discharge_air_volume_flow_rate || 0);
+    history.zone.push(pts['zone_air_temperature@SPACE3-1']||pts.zone_air_temperature || 22);
     ["dat", "sap", "flow", "zone"].forEach((k) => {
       if (history[k].length > 48) history[k].shift();
     });
+    renderAlarmBanner();
   }
 
   function renderTree(node, parent) {
@@ -110,11 +143,18 @@
       ["L2 Perim E", "SPACE5-1"],
       ["L2 Core", "SPACE5-1"],
     ];
+    const design = (state.fan_curve && state.fan_curve.design) || {};
+    const designFlow = design.design_flow_m3s || 0.45;
     zones.forEach(([label, zn]) => {
       const tile = document.createElement("div");
-      tile.className = "vav-tile";
-      const zt = pts["zone:" + zn] ?? pts.zone_air_temp;
-      tile.innerHTML = `<div>${label}</div><div class="val">${fmtTemp(zt)}</div><div>${fmtFlow(pts["vav_flow:" + zn] ?? pts.vav_discharge_air_flow)}</div>`;
+      const zt = pts["zone:" + zn] ?? pts['zone_air_temperature@SPACE3-1']||pts.zone_air_temperature;
+      const flow = pts["discharge_air_volume_flow_rate@" + zn] ?? pts["vav_flow:" + zn] ?? pts.discharge_air_volume_flow_rate ?? 0;
+      const pct = Math.min(100, (flow / designFlow) * 100);
+      let cls = "vav-tile";
+      if (zt > 24.5) cls += " warn";
+      if ((state.faults_active || []).includes("vav_damper_stuck")) cls += " bad";
+      tile.className = cls;
+      tile.innerHTML = `<div>${label}</div><div class="val">${fmtTemp(zt)}</div><div class="mono">${fmtFlow(flow)}</div><div class="vav-bar"><i style="width:${pct.toFixed(0)}%"></i></div>`;
       grid.appendChild(tile);
     });
   }
@@ -147,8 +187,8 @@
       else ctx.lineTo(x, y);
     });
     ctx.stroke();
-    const flow = state.points.ahu_supply_air_flow || 0;
-    const press = state.points.ahu_static_pressure || 0;
+    const flow = state.points.discharge_air_volume_flow_rate || 0;
+    const press = state.points.discharge_air_static_pressure || 0;
     ctx.fillStyle = "#fbbf24";
     ctx.beginPath();
     ctx.arc(sx(flow), sy(press), 5, 0, Math.PI * 2);
@@ -237,12 +277,12 @@
   function renderHmi(pts) {
     const box = $("hmi-readouts");
     box.innerHTML = [
-      ["DAT", fmtTemp(pts.ahu_discharge_air_temp)],
-      ["SAT SP", fmtTemp(pts.ahu_discharge_air_temp_sp)],
-      ["SAP", fmtPress(pts.ahu_static_pressure)],
-      ["Fan", ((pts.ahu_supply_fan_speed || 0).toFixed(1)) + "%"],
-      ["Supply flow", fmtFlow(pts.ahu_supply_air_flow)],
-      ["OA flow", fmtFlow(pts.ahu_outdoor_air_flow)],
+      ["DAT", fmtTemp(pts.discharge_air_temperature)],
+      ["SAT SP", fmtTemp(pts.discharge_air_temperature_sp)],
+      ["SAP", fmtPress(pts.discharge_air_static_pressure)],
+      ["Fan", (((pts.supply_fan_command||0)*100 || 0).toFixed(1)) + "%"],
+      ["Supply flow", fmtFlow(pts.discharge_air_volume_flow_rate)],
+      ["OA flow", fmtFlow(pts.outdoor_air_intake_damper_position)],
     ]
       .map(([k, v]) => `<div><span class="sim-tag">${k}</span> <span class="hmi-val">${v}</span></div>`)
       .join("");
@@ -252,6 +292,7 @@
     if (!state) return;
     const pts = state.points || {};
     renderPills();
+    renderAlarmBanner();
     renderPid(pts);
     renderVavGrid(pts);
     drawFanCurve();
@@ -329,6 +370,7 @@
         tab.classList.add("active");
         $("pane-" + tab.dataset.tab).classList.add("active");
         if (tab.dataset.tab === "commissioning") loadCommissioning();
+        if (tab.dataset.tab === "missions") loadMissions();
       };
     });
 
@@ -364,7 +406,8 @@
       g.onclick = () => {
         const id = g.dataset.id;
         const pts = state.points || {};
-        $("detail-panel").innerHTML = `<strong>${id}</strong><br/>OAT ${fmtTemp(pts.outdoor_air_temp)}<br/>MAT ${fmtTemp(pts.mixed_air_temp)}<br/>Fan ${pts.ahu_supply_fan_speed?.toFixed(0)}%`;
+        const fanPct = ((pts.supply_fan_command || 0) * 100).toFixed(0);
+        $("detail-panel").innerHTML = `<strong>${id}</strong><br/>OAT ${fmtTemp(pts.outdoor_air_intake_temperature)}<br/>MAT ${fmtTemp(pts.mixed_air_temperature)}<br/>Fan ${fanPct}%`;
       };
     });
   }
@@ -374,6 +417,7 @@
     await control({ paused: false, speed: 1, mode: "auto" });
     await refresh();
     poll = setInterval(refresh, 1000);
+    window.addEventListener("error", (e) => console.warn("vibe26:", e.message));
   }
 
   boot().catch(console.error);

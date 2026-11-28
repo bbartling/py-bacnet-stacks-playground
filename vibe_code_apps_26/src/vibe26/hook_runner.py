@@ -1,33 +1,32 @@
-"""Server-side hook contract for Hook validation (mirrors browser harness)."""
+"""Server-side hook contract mirroring Open-FDD rule roles."""
 
 from __future__ import annotations
 
 from typing import Any
 
-# Example hook specs: Haystack/223P roles → assert predicate
 BUILTIN_HOOKS: list[dict[str, Any]] = [
     {
         "id": "hook_economizer_enable",
         "title": "Economizer enable when OA cool",
-        "reads": ["outdoor_air_temp", "mixed_air_temp", "ahu_outdoor_air_flow"],
-        "expect": "oa_flow_positive_when_oat_below_return",
+        "reads": ["outdoor_air_intake_temperature", "return_air_temperature", "outdoor_air_intake_damper_position"],
+        "expect": "oa_damper_when_oat_below_return",
     },
     {
         "id": "hook_dat_reset",
         "title": "DAT tracks cooling setpoint",
-        "reads": ["ahu_discharge_air_temp", "ahu_discharge_air_temp_sp"],
+        "reads": ["discharge_air_temperature", "discharge_air_temperature_setpoint"],
         "expect": "dat_within_2C",
     },
     {
         "id": "hook_static_pressure",
         "title": "Static pressure within control band",
-        "reads": ["ahu_static_pressure"],
+        "reads": ["discharge_air_static_pressure"],
         "expect": "sap_between_400_1200",
     },
     {
         "id": "hook_vav_min_flow",
         "title": "VAV airflow above minimum",
-        "reads": ["vav_discharge_air_flow"],
+        "reads": ["discharge_air_volume_flow_rate"],
         "expect": "vav_min_ratio",
     },
 ]
@@ -35,20 +34,20 @@ BUILTIN_HOOKS: list[dict[str, Any]] = [
 
 def evaluate_builtin_hooks(points: dict[str, float]) -> list[dict[str, Any]]:
     results: list[dict[str, Any]] = []
-    oa = points.get("outdoor_air_temp") or points.get("mixed_air_temp", 10)
-    ra = points.get("return_air_temp") or 22.0
-    dat = points.get("ahu_discharge_air_temp") or 13.0
-    sp = points.get("ahu_discharge_air_temp_sp") or 12.8
-    sap = points.get("ahu_static_pressure") or 800.0
-    vav = points.get("vav_discharge_air_flow") or 0.3
+    oa = points.get("outdoor_air_intake_temperature") or points.get("mixed_air_temperature", 10)
+    ra = points.get("return_air_temperature") or 22.0
+    dat = points.get("discharge_air_temperature") or 13.0
+    sp = points.get("discharge_air_temperature_setpoint") or 12.8
+    sap = points.get("discharge_air_static_pressure") or 800.0
+    vav = points.get("discharge_air_volume_flow_rate@SPACE1-1") or points.get("discharge_air_volume_flow_rate") or 0.3
 
     for hook in BUILTIN_HOOKS:
         passed = False
         detail = ""
         exp = hook["expect"]
-        if exp == "oa_flow_positive_when_oat_below_return":
-            passed = (points.get("ahu_outdoor_air_flow") or 0) > 0.15 if oa < ra else True
-            detail = f"OAT={oa:.1f} RA={ra:.1f} OA flow={points.get('ahu_outdoor_air_flow', 0):.3f}"
+        if exp == "oa_damper_when_oat_below_return":
+            passed = (points.get("outdoor_air_intake_damper_position") or 0) > 10 if oa < ra else True
+            detail = f"OAT={oa:.1f} RA={ra:.1f} OAD={points.get('outdoor_air_intake_damper_position', 0):.0f}%"
         elif exp == "dat_within_2C":
             passed = abs(dat - sp) <= 2.0
             detail = f"|DAT-SP|={abs(dat-sp):.2f} °C"

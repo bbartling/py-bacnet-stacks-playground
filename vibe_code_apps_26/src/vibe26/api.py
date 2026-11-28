@@ -155,7 +155,7 @@ def create_app(bundle_path: Path | None = None, *, auto_tick: bool = True) -> Fa
         for row in COMMISSIONING_CHECKS:
             passed = True
             if row["id"] == "C07":
-                passed = 400 <= (pts.get("ahu_static_pressure") or 0) <= 1200
+                passed = 400 <= (pts.get("discharge_air_static_pressure") or 0) <= 1200
             if row["id"] == "C11":
                 passed = runtime._permissives().get("economizer", False)
             checklist.append({**row, "passed": passed})

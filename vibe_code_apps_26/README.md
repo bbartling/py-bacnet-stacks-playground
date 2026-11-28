@@ -42,6 +42,26 @@ vibe26 bacnet --bundle fixtures/lab_bundle.json -- \
 
 Writes affect the replay buffer only (not a live BAS).
 
+## Open-FDD data model (release/5.0.22)
+
+Point **roles**, RDF `ex:ofddRole` tags, lab replay keys, and NF-style hook reads use the same identifiers as [bbartling/open-fdd](https://github.com/bbartling/open-fdd) branch `release/5.0.22`:
+
+- `roles/openfdd-roles.json` — canonical role ids and SI units (`src/vibe26/openfdd_roles.py`)
+- `sql/fdd/registry.yaml` + `sql/fdd/tuning_catalog.json` — rule input roles (lab FDD helpers mirror these names)
+- `shared/rule-tuning.js` — tuning keys referenced by bundled rule ids
+- Sample TTL uses `local:ofddRole` in Open-FDD’s `example_building.ttl` pattern; this lab uses `ex:ofddRole` on each `s223:Point` / sensor individual
+
+**223P vs Haystack:** ASHRAE 223P individuals and relationships are used where Open-FDD already exports them (`ashrae223_role` on Alfalfa points). Where the s223 export is still incomplete, the TTL keeps Haystack-style markers and the simulator exposes Open-FDD Haystack-backed role ids instead.
+
+### 223P / role gaps in this lab
+
+| Topic | Behavior in Vibe 26 |
+| --- | --- |
+| Terminal reheat valve | `terminal_unit_heating_valve_position_command` from Haystack markers; full s223 terminal valve individual pending in Open-FDD site export |
+| Outdoor air damper | `outdoor_air_intake_damper_position` (%), derived from economizer fraction — not a native Alfalfa SQL column |
+| Occupancy | `occupancy_status` not in the EnergyPlus replay slice; defaults to occupied unless injected for functional tests |
+| Supply fan command | Replay stores normalized `supply_fan_command` (0–1); some Open-FDD registry notes use 0–100 for damper commands |
+
 ## What ships
 
 | Piece | Path |

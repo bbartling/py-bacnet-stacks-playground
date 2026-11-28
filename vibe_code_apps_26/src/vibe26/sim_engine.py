@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .export_lab import load_lab_bundle
+from .role_keys import point_key, zone_legacy_key
 
 FAULT_CATALOG: dict[str, dict[str, str]] = {
     "stuck_oa_damper": {"title": "Stuck OA damper (40% open)", "severity": "major"},
@@ -53,105 +54,118 @@ class SimRuntime:
         else:
             self._bundle = load_lab_bundle()
 
-    def _series(self, role: str) -> list[float]:
+    def interval_minutes(self) -> int:
+        ts = self._bundle.get("timeseries") or {}
+        return int(ts.get("interval_minutes") or 1)
+
+    def horizon(self) -> int:
+        for s in self._bundle.get("timeseries", {}).get("series", []):
+            vals = s.get("values") or []
+            if vals:
+                return len(vals)
+        return 1440
+
+    def _series(self, role: str, energyplus_zone: str = "") -> list[float]:
+        for s in self._bundle.get("timeseries", {}).get("series", []):
+            if s.get("role") != role:
+                continue
+            zone = str(s.get("energyplus_zone") or "")
+            if energyplus_zone and zone != energyplus_zone:
+                continue
+            if not energyplus_zone and zone:
+                continue
+            return list(s.get("values") or [])
         for s in self._bundle.get("timeseries", {}).get("series", []):
             if s.get("role") == role:
                 return list(s.get("values") or [])
         return []
 
-    def _base(self, role: str) -> float | None:
-        vals = self._series(role)
+    def _base(self, role: str, energyplus_zone: str = "") -> float | None:
+        vals = self._series(role, energyplus_zone)
         if not vals:
             return None
         return float(vals[self.idx % len(vals)])
 
     def points_by_role(self) -> dict[str, float]:
-        roles = {
-            "outdoor_air_temp",
-            "ahu_discharge_air_temp",
-            "ahu_discharge_air_temp_sp",
-            "ahu_static_pressure",
-            "ahu_supply_air_flow",
-            "ahu_supply_fan_speed",
-            "ahu_outdoor_air_flow",
-            "mixed_air_temp",
-            "return_air_temp",
-            "exhaust_air_flow",
-        }
         out: dict[str, float] = {}
-        for r in roles:
-            v = self._base(r)
-            if v is not None:
-                out[r] = v
         for s in self._bundle.get("timeseries", {}).get("series", []):
             role = str(s.get("role"))
-            if role in out:
+            zone = str(s.get("energyplus_zone") or "")
+            vals = s.get("values") or []
+            if not vals:
                 continue
-            v = self._base(role)
-            if v is not None:
-                out[role] = v
-        # Derived baselines
-        oa = out.get("outdoor_air_temp") or self._base("outdoor_air_temp") or 10.0
-        ra = oa + 11.0
-        out.setdefault("return_air_temp", ra)
-        out.setdefault("mixed_air_temp", 0.35 * oa + 0.65 * ra)
-        out.setdefault("exhaust_air_flow", (out.get("ahu_outdoor_air_flow") or 0.5) * 0.85)
+            key = point_key(role, zone or None)
+            out[key] = float(vals[self.idx % len(vals)])
+            if zone and role == "zone_air_temperature":
+                out[zone_legacy_key(zone)] = out[key]
+            if zone and role == "discharge_air_volume_flow_rate":
+                out[f"vav_flow:{zone}"] = out[key]
+
+        oa = out.get("outdoor_air_intake_temperature", 10.0)
+        ra = out.get("return_air_temperature") or (oa + 11.0)
+        out.setdefault("return_air_temperature", ra)
+        out.setdefault("mixed_air_temperature", 0.35 * oa + 0.65 * ra)
+        out.setdefault("occupancy_status", 1.0)
         return self._apply_faults(out)
 
     def _apply_faults(self, pts: dict[str, float]) -> dict[str, float]:
         p = dict(pts)
         if "stuck_oa_damper" in self.faults:
-            p["ahu_outdoor_air_flow"] = (p.get("ahu_outdoor_air_flow") or 0.4) * 0.35
-            p["mixed_air_temp"] = (p.get("mixed_air_temp") or 20) + 2.5
+            p["outdoor_air_intake_damper_position"] = min(p.get("outdoor_air_intake_damper_position") or 40.0, 12.0)
+            p["mixed_air_temperature"] = (p.get("mixed_air_temperature") or 20) + 2.5
         if "leaking_cooling_valve" in self.faults:
-            sp = p.get("ahu_discharge_air_temp_sp") or 12.8
-            p["ahu_discharge_air_temp"] = max(p.get("ahu_discharge_air_temp") or sp, sp + 2.2)
+            sp = p.get("discharge_air_temperature_setpoint") or 12.8
+            p["discharge_air_temperature"] = max(p.get("discharge_air_temperature") or sp, sp + 2.2)
         if "failed_dat_sensor" in self.faults:
-            p["ahu_discharge_air_temp_sensed"] = (p.get("ahu_discharge_air_temp") or 13) + 4.0
+            p["discharge_air_temperature_sensed"] = (p.get("discharge_air_temperature") or 13) + 4.0
         else:
-            p["ahu_discharge_air_temp_sensed"] = p.get("ahu_discharge_air_temp")
+            p["discharge_air_temperature_sensed"] = p.get("discharge_air_temperature")
         if "fan_vfd_fault" in self.faults:
-            p["ahu_supply_air_flow"] = (p.get("ahu_supply_air_flow") or 2.4) * 0.45
-            p["ahu_supply_fan_speed"] = (p.get("ahu_supply_fan_speed") or 85) * 0.45
-            p["ahu_static_pressure"] = (p.get("ahu_static_pressure") or 800) * 0.55
+            p["discharge_air_volume_flow_rate"] = (p.get("discharge_air_volume_flow_rate") or 2.4) * 0.45
+            p["supply_fan_command"] = (p.get("supply_fan_command") or 0.85) * 0.45
+            p["discharge_air_static_pressure"] = (p.get("discharge_air_static_pressure") or 800) * 0.55
         if "vav_damper_stuck" in self.faults:
             for k in list(p.keys()):
-                if k == "vav_discharge_air_flow" or k.startswith("vav_flow:"):
+                if k.startswith("discharge_air_volume_flow_rate@") or k.startswith("vav_flow:"):
                     p[k] = 0.12
         if "reheat_valve_stuck" in self.faults:
-            p["vav_reheat_valve"] = 95.0
             for k in list(p.keys()):
-                if "vav_discharge_air_temp" in k or k == "vav_discharge_air_temp":
+                if k.startswith("terminal_unit_heating_valve_position_command"):
+                    p[k] = 95.0
+            for k in list(p.keys()):
+                if k.startswith("terminal_unit_discharge_air_temperature"):
                     p[k] = (p.get(k) or 18) + 6.0
         if "static_sensor_drift" in self.faults:
-            p["ahu_static_pressure_sensed"] = (p.get("ahu_static_pressure") or 800) + 180
+            p["discharge_air_static_pressure_sensed"] = (p.get("discharge_air_static_pressure") or 800) + 180
         else:
-            p["ahu_static_pressure_sensed"] = p.get("ahu_static_pressure")
+            p["discharge_air_static_pressure_sensed"] = p.get("discharge_air_static_pressure")
         if "mat_sensor_fail" in self.faults:
-            p["mixed_air_temp"] = (p.get("mixed_air_temp") or 18) - 5.0
+            p["mixed_air_temperature"] = (p.get("mixed_air_temperature") or 18) - 5.0
         if "zone_sensor_bias" in self.faults:
             for k in list(p.keys()):
-                if k == "zone_air_temp" or "zone:" in k:
+                if k.startswith("zone_air_temperature@") or k.startswith("zone:"):
                     p[k] = (p.get(k) or 22) + 2.0
         if "simultaneous_heat_cool" in self.faults:
-            p["vav_reheat_valve"] = max(p.get("vav_reheat_valve") or 0, 75.0)
-            sp = p.get("ahu_discharge_air_temp_sp") or 12.8
-            p["ahu_discharge_air_temp"] = sp - 1.5
+            p["terminal_unit_heating_valve_position_command@SPACE1-1"] = max(
+                p.get("terminal_unit_heating_valve_position_command@SPACE1-1") or 0, 75.0
+            )
+            sp = p.get("discharge_air_temperature_setpoint") or 12.8
+            p["discharge_air_temperature"] = sp - 1.5
         for uri, val in self.overrides.items():
             p[uri] = val
         return p
 
     def _evaluate_alarms(self, pts: dict[str, float]) -> None:
         rules = [
-            ("ALM-DAT", "AHU DAT high", lambda: (pts.get("ahu_discharge_air_temp") or 0) > (pts.get("ahu_discharge_air_temp_sp") or 12.8) + 2.0),
-            ("ALM-SAP", "Static pressure low", lambda: (pts.get("ahu_static_pressure") or 999) < 500),
+            ("ALM-DAT", "AHU DAT high", lambda: (pts.get("discharge_air_temperature") or 0) > (pts.get("discharge_air_temperature_setpoint") or 12.8) + 2.0),
+            ("ALM-SAP", "Static pressure low", lambda: (pts.get("discharge_air_static_pressure") or 999) < 500),
             ("ALM-VFD", "Fan VFD derate", lambda: "fan_vfd_fault" in self.faults),
             ("ALM-ZONE", "Zone temperature out of band", lambda: any(
                 (v < 21.1 or v > 23.9)
                 for k, v in pts.items()
-                if k == "zone_air_temp" or "zone:" in k
+                if k.startswith("zone_air_temperature@") or k.startswith("zone:")
             )),
-            ("ALM-OA", "OA flow low", lambda: (pts.get("ahu_outdoor_air_flow") or 1) < 0.15),
+            ("ALM-OA", "OA damper low", lambda: (pts.get("outdoor_air_intake_damper_position") or 50) < 10.0),
         ]
         active_ids = set()
         for aid, title, fn in rules:
@@ -177,7 +191,7 @@ class SimRuntime:
     def tick(self, steps: int = 1) -> None:
         if self.paused and self.mode != "step":
             return
-        horizon = len(self._series("ahu_discharge_air_temp") or [0]) or 168
+        horizon = max(self.horizon(), 1)
         self.idx = (self.idx + steps) % horizon
         pts = self.points_by_role()
         self._evaluate_alarms(pts)
@@ -190,7 +204,7 @@ class SimRuntime:
         if stamps:
             return stamps[self.idx % len(stamps)]
         start = datetime(2026, 1, 14)
-        return (start + timedelta(hours=self.idx)).isoformat(timespec="minutes")
+        return (start + timedelta(minutes=self.idx * self.interval_minutes())).isoformat(timespec="minutes")
 
     def inject_fault(self, fault_id: str, active: bool) -> None:
         if fault_id not in FAULT_CATALOG:
@@ -234,6 +248,8 @@ class SimRuntime:
         return {
             "clock": self.clock_iso(),
             "idx": self.idx,
+            "interval_minutes": self.interval_minutes(),
+            "resolution": (self._bundle.get("timeseries") or {}).get("resolution", "minute"),
             "paused": self.paused,
             "speed": self.speed,
             "mode": self.mode,
@@ -249,6 +265,7 @@ class SimRuntime:
             "permissives": self._permissives(),
             "equipment_tree": self._bundle.get("equipment_tree"),
             "claim": self._bundle.get("claim"),
+            "openfdd": self._bundle.get("openfdd"),
         }
 
     def _rdf_map(self, pts: dict[str, float]) -> list[dict[str, Any]]:
